@@ -168,8 +168,12 @@ async function main () {
         // no player is near, so keep the chunks around the portal loaded and ticking
         await run(`forceload add ${Math.floor(g.cx) - 40} ${Math.floor(g.cz) - 40} ${Math.floor(g.cx) + 40} ${Math.floor(g.cz) + 40}`, 1500)
         await run(`pd tnt launch ${p.name}`, 450)
-        const posOut = await run('data get entity @e[type=minecraft:tnt_minecart,limit=1] Pos', 400)
-        const m = posOut.match(/\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d\]/)
+        // a freshly forced chunk can take a moment before the cart can be selected
+        let m = null
+        for (let tries = 0; tries < 5 && !m; tries++) {
+          const posOut = await run('data get entity @e[type=minecraft:tnt_minecart,limit=1] Pos', 400)
+          m = posOut.match(/\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d\]/)
+        }
         const fwd = m ? (+m[1] - g.cx) * g.stepX + (+m[3] - g.cz) * g.stepZ : -99
         const side = m ? Math.abs((+m[1] - g.cx) * g.stepZ) + Math.abs((+m[3] - g.cz) * g.stepX) : 99
         check(`a TNT minecart leaves ${p.name} (facing ${f.toLowerCase()}) that way`, fwd > 0.8 && side < 1.2, `forward ${fwd.toFixed(2)}, sideways ${side.toFixed(2)}`)

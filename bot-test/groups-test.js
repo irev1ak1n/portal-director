@@ -207,7 +207,7 @@ async function main () {
   out = await run('pd group list')
   check('group list shows the group with no players', /NULL: \(no players\)/.test(out), last(out))
   for (const old of ['add', 'remove', 'assign', 'assignments', 'disband', 'release', 'reset', 'status']) {
-    out = await run(`pd group ${old} NULL`, 300)
+    out = await runUntil(`pd group ${old} NULL`, /There is no '\/pd group/, 15000).catch(e => e.message)
     check(`pd group ${old} no longer exists`, /There is no '\/pd group/.test(out), last(out))
   }
   out = await run('pd group assign-to-group Nobody NULL')

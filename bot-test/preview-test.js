@@ -97,7 +97,7 @@ async function startServer () {
 }
 
 const OBSIDIAN = 'obsidian'
-const seen = (bot, name, dist = 40) => bot.findBlocks({ matching: b => b && b.name === name, maxDistance: dist, count: 500 }).length
+const seen = (bot, name, dist = 128) => bot.findBlocks({ matching: b => b && b.name === name, maxDistance: dist, count: 500 }).length
 
 async function main () {
   prepareServer()

@@ -451,23 +451,17 @@ async function main () {
   }
   // ground mode: the lowest row stands on the terrain (partial, because the plains have ponds and trees)
   {
+    let built = []
     await run('pd set mode ground')
     await run('pd set grid rows 2')
     await run('pd set grid columns 3')
     await run(`pd set center ${CX + 60} ${CY} ${CZ + 60} world`)
     out = await runUntil('pd create skip-blocked', /Built \d+ of \d+ expected portals|cannot be built|went wrong|Nothing fits/, 120000)
     const sc = readScene()
+    built = sc.portals
     check('ground mode with partial builds the portals that fit and says what was blocked', sc.portals.length >= 3, `${sc.portals.length} of 6; ` + out.replace(/^\[[^\]]*\] /, ''))
     if (sc.portals.length >= 3) {
       const lowFloor = Math.min(...sc.portals.map(p => p.y))
-      const bottom = sc.portals.filter(p => p.y === lowFloor)
-      let onGround = 0
-      for (const p of bottom) {
-        const g = geom(p)
-        const surf = await surface(Math.floor(g.cx + g.stepX * 3), Math.floor(g.cz + g.stepZ * 3))
-        if (surf !== null && Math.abs(p.y - surf) <= 4) onGround++
-      }
-      check('ground mode: every bottom-row portal stands on the terrain', onGround === bottom.length && bottom.length >= 1, `${onGround}/${bottom.length}`)
       const upper = sc.portals.filter(p => p.y !== lowFloor)
       check('ground mode: the second row is exactly 10 higher', upper.every(p => p.y === lowFloor + 10), upper.map(p => p.y - lowFloor).join(','))
       check('ground mode: all built portals are valid', (await badBlocks(sc.portals)) === 0)
@@ -475,6 +469,18 @@ async function main () {
     const recs = readBlocks(path.join(PLUGIN_DIR, 'scenes', 'default.blocks'))
     await runUntil('pd clear', /[Cc]leared: \d+ blocks restored/, 120000).catch(() => {})
     check('ground mode: clear restores the terrain', (await wrongRestored(recs)) === 0, recs.length + ' blocks')
+
+    // the bottom row shares one floor, set by the highest ground under it
+    const floor = Math.min(...built.map(p => p.y))
+    let highest = -Infinity
+    for (const p of built.filter(q => q.y === floor)) {
+      for (let i = 0; i < 4; i++) {
+        const top = await surface(p.axis === 'X' ? p.x + i : p.x, p.axis === 'Z' ? p.z + i : p.z)
+        if (top !== null) highest = Math.max(highest, top)
+      }
+    }
+    check('ground mode: the bottom row stands on the highest ground under it', Math.abs(floor - highest) <= 2, `floor ${floor}, ground ${highest}`)
+
     await run('pd set mode air')
   }
 }
