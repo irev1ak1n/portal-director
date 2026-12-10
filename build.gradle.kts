@@ -7,11 +7,18 @@ version = "1.9.0"
 description = "Mass Nether portal formations and TNT minecart waves for content creators."
 
 // Pinned versions for reproducible builds.
+// The jar is built against the oldest supported API and Java, so one file runs everywhere.
+val minApiVersion = "1.20-R0.1-SNAPSHOT"
+val minJava = 17
+
+// Use -PtargetApi and -PtargetJava to check the sources against another server version.
+val targetApi = (findProperty("targetApi") ?: minApiVersion).toString()
+val targetJava = (findProperty("targetJava") ?: minJava).toString().toInt()
 val paperApiVersion = "26.3.build.231-stable"
 val mockBukkitVersion = "4.119.0"
 val junitVersion = "6.1.3"
 val sqliteVersion = "3.49.1.0"
-val worldEditVersion = "7.4.6"
+val worldEditVersion = "7.3.0"
 
 repositories {
     mavenCentral()
@@ -20,7 +27,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:$paperApiVersion")
+    compileOnly("io.papermc.paper:paper-api:$targetApi")
     // Optional at run time: only used when WorldEdit or FastAsyncWorldEdit is installed.
     compileOnly("com.sk89q.worldedit:worldedit-bukkit:$worldEditVersion")
 
@@ -39,7 +46,7 @@ java {
 
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
-    options.release.set(25)
+    options.release.set(if (name == "compileJava") targetJava else 25)
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-processing", "-Xlint:-serial"))
 }
 
