@@ -4,7 +4,7 @@ One jar, `PortalDirector-1.10.0.jar`, runs on Paper 1.20 to 26.4. It uses only A
 
 ## Results by version
 
-Measured on GitHub Actions (Linux) on 2026-12-10, commit `932fc53`. "Gameplay" is the compatibility suite (83 checks with up to four connected test clients). "Arena" is arena save and restore with a real WorldEdit (9 checks). No version logged a plugin error.
+Measured on GitHub Actions (Linux) on 2026-12-10, commit `fa424a6`. "Gameplay" is the compatibility suite (83 checks with up to four connected test clients). "Arena" is arena save and restore with a real WorldEdit (9 checks). No version logged a plugin error.
 
 | Minecraft | Paper build | Java | Test client | WorldEdit | Gameplay | Arena |
 |---|---|---|---|---|---|---|
@@ -37,6 +37,17 @@ Measured on GitHub Actions (Linux) on 2026-12-10, commit `932fc53`. "Gameplay" i
 Where one test client version covers two server versions, both speak the same network protocol.
 
 WorldEdit is optional and only used by `/pd take arena`. Pick a build that matches your server's Java: the newest builds listed for a version do not always run on the Java that version normally uses. The versions above are the ones that loaded in testing.
+
+## The other suites
+
+The repository has 13 more suites, each covering one feature in depth. All 15 suites were run on six versions. Failed suites were fixed and run again, so the results come from commits `57893db` to `fa424a6`. The only plugin change in that range treats nylium as natural ground.
+
+| Minecraft | Result |
+|---|---|
+| 1.20.6, 1.21.4, 1.21.11, 26.3 | all 15 suites pass |
+| 1.20, 1.20.1 | compat, arena, facing, takes, preview and sky-army pass; the other 9 did not finish |
+
+On 1.20 and 1.20.1 the other nine suites stopped because Paper itself froze inside the vanilla `/forceload` command on a new world, before the plugin was asked to do anything. Those features are covered there only as far as the gameplay suite checks them. These versions have no `tick query` command, so Sky Army tick time is not checked on them.
 
 ## What was checked
 
