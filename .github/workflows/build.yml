@@ -33,6 +33,12 @@ jobs:
           ./gradlew clean jar --console=plain
           sha256sum -c first.sha
 
+      - name: Compile against every supported server API
+        run: node scripts/check-apis.js
+
+      - name: Rebuild the release jar
+        run: ./gradlew clean jar --console=plain
+
       - name: Keep the test report
         if: always()
         uses: actions/upload-artifact@v4.6.2

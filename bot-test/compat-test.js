@@ -2,17 +2,22 @@
 /*
  * One pass through every feature, meant to run on every supported Paper version (see matrix.js). Real protocol clients join a
  * throwaway flat world. The server is restarted once and killed once. Nothing here is visual verification.
+ * Where no client library speaks a version yet, the player checks are skipped and reported as skipped.
  */
 const { execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const path = require('node:path')
 const mineflayer = require('@wp2508/mineflayer')
+const { Vec3 } = require('vec3')
 const { TestServer, SERVER_JAR, BOT_VERSION } = require('./lib/server')
 
 const HOST = '127.0.0.1'
 const PORT = +(process.env.PD_PORT || 25591)
 const SERVER_DIR = path.resolve(process.env.PD_SERVER_DIR || path.join(__dirname, '..', '..', 'portal-director-test-server'))
 const PLUGIN_DIR = path.join(SERVER_DIR, 'plugins', 'PortalDirector')
+
+// Empty means no client library supports this server version.
+const PLAYERS = process.env.PD_BOT_VERSION !== ''
 
 const GROUND = -60
 const SKY = 100
@@ -28,8 +33,14 @@ function check (name, ok, detail = '') {
   console.log(`${ok ? '  PASS' : '  FAIL'}  ${name}${ok || !detail ? '' : '  (' + String(detail).replace(/\n/g, ' | ').slice(-300) + ')'}`)
 }
 
-async function section (name, fn) {
+async function section (name, fn, { players = false } = {}) {
   console.log('--- ' + name)
+
+  if (players && !PLAYERS) {
+    console.log('  SKIP  needs a connected player')
+    return
+  }
+
   try {
     await fn()
   } catch (e) {
@@ -65,13 +76,10 @@ async function waitFor (fn, ms = 15000, step = 250) {
   return false
 }
 
+// "execute if" answers at once. Console "say" lines can arrive out of order, so they are not used here.
 async function blockIs (x, y, z, type, dimension = 'overworld') {
-  const tag = 'B' + Math.random().toString(36).slice(2, 9)
-  const from = srv.lines.length
-  srv.command(`execute in minecraft:${dimension} if block ${x} ${y} ${z} minecraft:${type} run say ${tag}-yes`)
-  srv.command(`say ${tag}-end`)
-  await srv.waitForLine(new RegExp(tag + '-end'), 20000, from)
-  return srv.lines.slice(from).some(l => l.includes(tag + '-yes'))
+  const out = await until(`execute in minecraft:${dimension} if block ${x} ${y} ${z} minecraft:${type}`, /Test (passed|failed)/, 20000)
+  return /Test passed/.test(out)
 }
 
 async function entityCount (selector) {
@@ -134,7 +142,7 @@ async function say (bot, text, regex, timeout = 15000) {
   return bot.messages.slice(from).join('\n')
 }
 
-const seen = (bot, block) => bot.findBlocks({ matching: b => b && b.name === block, maxDistance: 48, count: 500 }).length
+const seen = (bot, block) => bot.findBlocks({ matching: b => b && b.name === block, maxDistance: 160, count: 500 }).length
 const sees = (viewer, name) => Object.values(viewer.entities).some(e => e.username === name)
 const dimension = bot => String(bot.game && bot.game.dimension)
 
@@ -170,8 +178,8 @@ async function main () {
   })
 
   await run('op Admin', 200)
-  const admin = await connect('Admin')
-  const guest = await connect('Guest')
+  const admin = PLAYERS ? await connect('Admin') : null
+  const guest = PLAYERS ? await connect('Guest') : null
 
   await section('permissions and tab completion', async () => {
     for (const command of ['create', 'clear', 'group list', 'tnt status', 'sequence list', 'take list', 'reload', 'diagnostics']) {
@@ -182,7 +190,7 @@ async function main () {
 
     const suggestions = (await admin.tabComplete('/pd ', true)).map(x => String(x.match || x))
     check('tab completion lists the subcommands', ['create', 'group', 'take', 'preview', 'tnt'].every(s => suggestions.includes(s)), suggestions.join(' '))
-  })
+  }, { players: true })
 
   await section('settings and invalid input', async () => {
     check('a bad number is refused', !/set to|is now/i.test(await run('pd set count lots')))
@@ -240,7 +248,12 @@ async function main () {
     const floor = built.map(p => [p.x, p.y, p.z])[0]
     await until('pd clear', /Cleared:/, 120000)
     await sleep(2000)
-    check('clearing restores the flat ground', await blockIs(floor[0], GROUND - 1, floor[2], 'grass_block') && await blockIs(floor[0], floor[1] + 3, floor[2], 'air'))
+    let found = 'something else'
+    for (const type of ['grass_block', 'dirt', 'obsidian', 'air']) {
+      if (await blockIs(floor[0], GROUND - 1, floor[2], type)) found = type
+    }
+    check('clearing restores the flat ground', found === 'grass_block' && await blockIs(floor[0], floor[1] + 3, floor[2], 'air'),
+      `${found} at ${floor[0]} ${GROUND - 1} ${floor[2]}, frame floor was ${floor[1]}`)
   })
 
   await section('delayed reveal, stop and a player leaving', async () => {
@@ -250,10 +263,10 @@ async function main () {
     await run('pd set generation delayed')
     await run('pd set generation delay 1')
     await run('pd set generation effects on')
-    const watcher = await connect('Leaver')
+    const watcher = PLAYERS ? await connect('Leaver') : null
     srv.command('pd create 8')
     await sleep(3500)
-    watcher.end()
+    if (watcher) watcher.end()
     bots.delete('Leaver')
     check('/pd stop cancels a running reveal', /Stopping/.test(await run('pd stop', 2500)))
     await sleep(1500)
@@ -282,7 +295,7 @@ async function main () {
     await sleep(1000)
     check('walking over the block joins the group', /Member/.test(await run('pd group info Cast')))
     check('enrollment can be closed', /closed/.test(await run('pd group enrollment false Cast')))
-  })
+  }, { players: true })
 
   await section('portal travel, prepare and visibility', async () => {
     await until(`pd create portal Stage 20 ${SKY} 60 north world`, /linked to the Nether portal/)
@@ -290,7 +303,7 @@ async function main () {
     await sleep(1500)
     check('a member is linked to a portal', /Stage/.test(await run('pd group link-to-portal Member Stage')))
     await run('pd group visibility-in-portal false Cast')
-    await run(`tp Guest 20.5 ${SKY} 54.5 0 0`, 2000)
+    await run(`tp Guest 20.5 ${SKY} 57.5 0 0`, 2000)
     check('before preparing, others can see the member', await waitFor(() => sees(guest, 'Member')))
     await run('pd group prepare Cast', 2500)
     const [x, , z] = await position('Member')
@@ -306,11 +319,15 @@ async function main () {
     await run('gamemode creative Guest')
     await run(`tp Guest 33 ${SKY + 0.2} 60.5`, 500)
     check('anyone else travels through a portal to the Nether', await waitFor(() => dimension(guest).includes('nether'), 25000), dimension(guest))
-    await run(`execute in minecraft:overworld run tp Guest 20.5 ${SKY} 50.5`, 4000)
+    await run(`execute in minecraft:overworld run tp Guest 20.5 ${SKY} 57.5`, 4000)
     check('and can be brought back', await waitFor(() => dimension(guest).includes('overworld'), 15000), dimension(guest))
-  })
+  }, { players: true })
 
   await section('TNT minecarts', async () => {
+    if (!PLAYERS) {
+      await until(`pd create portal Stage 20 ${SKY} 60 north world`, /linked to the Nether portal/)
+      await sleep(1500)
+    }
     await run('pd tnt clear')
     await run('pd tnt mode safe')
     let out = await run('pd tnt launch Stage', 1500)
@@ -324,24 +341,26 @@ async function main () {
     await run('pd tnt launch all', 6000)
     const [x, y, z] = frameCorner(portals[0])
     check('a real explosion leaves the portal standing', await blockIs(x, y, z, 'obsidian') && await blockIs(x + 1, y + 1, z, 'nether_portal'))
-    check('and the road under it', await blockIs(8, SKY - 1, 60, 'obsidian'))
+    if (PLAYERS) check('and the road under it', await blockIs(8, SKY - 1, 60, 'obsidian'))
     await run('pd tnt clear')
     await run('pd tnt mode safe')
     await run('pd tnt fuse off')
   })
 
-  await section('sequences', async () => {
+  await section('TNT Strike sequence', async () => {
+    await run('pd sequence tnt-strike set portals 3')
+    await run('pd sequence tnt-strike set radius 30')
+    const out = await until('pd sequence tnt-strike run 20 ' + (SKY + 20) + ' 20 world', /TNT Strike (done|could not|failed|stopped)/, 120000)
+    check('TNT Strike runs to the end', /TNT Strike done/.test(out), out)
+    await run('pd tnt clear')
+  })
+
+  await section('sequences with players', async () => {
     await run('pd sequence sky-army set radius 30')
     await run('pd sequence sky-army set group Cast')
     let out = await until('pd sequence sky-army run 20 ' + SKY + ' 20 world', /Sky Army (ready|is only partly|could not|failed)/, 120000)
     check('Sky Army runs to ready', /Sky Army ready/.test(out), out)
     await run('pd sequence stop', 2000)
-
-    await run('pd sequence tnt-strike set portals 3')
-    await run('pd sequence tnt-strike set radius 30')
-    out = await until('pd sequence tnt-strike run 20 ' + (SKY + 20) + ' 20 world', /TNT Strike (done|could not|failed|stopped)/, 120000)
-    check('TNT Strike runs to the end', /TNT Strike done/.test(out), out)
-    await run('pd tnt clear')
 
     await run('pd sequence nether-arrival set group Cast')
     out = await until(`pd sequence nether-arrival run 60 ${SKY} 20 north world`, /Nether Arrival (ready|is only partly|could not|failed)/, 120000)
@@ -361,7 +380,7 @@ async function main () {
     member = await connect('Member')
     check('and they can come back', dimension(member).includes('overworld'), dimension(member))
     await until('pd clear', /Cleared:|nothing to remove|no portals/, 120000)
-  })
+  }, { players: true })
 
   await section('preview', async () => {
     await run('pd set layout random')
@@ -373,13 +392,21 @@ async function main () {
     await run('gamemode spectator Admin', 3000)
     await run(`tp Guest 2.5 ${SKY + 10} 0.5`)
     await run('gamemode spectator Guest', 3000)
+    // Some client libraries carry wrong block numbers (26.1), so ask what this client calls a real obsidian block.
+    const mark = new Vec3(40, -50, 40)
+    await run(`setblock ${mark.x} ${mark.y} ${mark.z} obsidian`, 2000)
+    const obsidian = admin.blockAt(mark).name
+    await run(`setblock ${mark.x} ${mark.y} ${mark.z} air`, 2000)
+    const before = seen(guest, obsidian)
+
     admin.chat('/pd preview show')
-    check('the admin sees preview frames', await waitFor(() => seen(admin, 'obsidian') > 0, 20000))
-    check('another player does not', seen(guest, 'obsidian') <= 1, seen(guest, 'obsidian'))
+    check('the admin sees preview frames', await waitFor(() => seen(admin, obsidian) > 0, 20000),
+      obsidian + ' | ' + admin.messages.slice(-2).join(' | '))
+    check('another player does not', seen(guest, obsidian) === before, `${before} then ${seen(guest, obsidian)}`)
     check('nothing is really built', scene().length === 0)
     admin.chat('/pd preview hide')
-    check('hide removes the fake blocks', await waitFor(() => seen(admin, 'nether_portal') === 0, 15000), seen(admin, 'nether_portal'))
-  })
+    check('hide removes the fake blocks', await waitFor(() => seen(admin, obsidian) === before, 15000), seen(admin, obsidian))
+  }, { players: true })
 
   await section('takes', async () => {
     await run('pd group link-to-portal Member nothing')
@@ -390,7 +417,7 @@ async function main () {
     check('start is refused before prepare', /Prepare it first/.test(await run('pd take start shot', 1000)))
     check('it prepares', /is prepared/.test(await run('pd take prepare shot', 1500)))
     check('the arena commands explain what is missing', /needs WorldEdit/.test(await run('pd take arena save shot', 1000)))
-  })
+  }, { players: true })
 
   await section('restart', async () => {
     await run('pd set count 2')
@@ -402,15 +429,15 @@ async function main () {
     await start()
     await run('forceload add -48 -48 96 96', 4000)
     check('portals survive a restart', scene().length === before.length && before.length > 0)
-    check('the group survives', /Cast/.test(await run('pd group list')))
-    check('closed enrollment survives', /enrollment closed/.test(await run('pd group info Cast')))
-    check('the take survives', /shot/.test(await run('pd take list', 1500)))
+    if (PLAYERS) check('the group survives', /Cast/.test(await run('pd group list')))
+    if (PLAYERS) check('closed enrollment survives', /enrollment closed/.test(await run('pd group info Cast')))
+    if (PLAYERS) check('the take survives', /shot/.test(await run('pd take list', 1500)))
     check('settings survive', /count\D+5\b|\b5 portals/i.test(await run('pd settings all', 1500)))
     const [x, y, z] = frameCorner(before[0])
     await until('pd clear', /Cleared:/, 120000)
     await sleep(2000)
     check('portals from before the restart can still be cleared', await blockIs(x, y, z, 'air'))
-    check('the take can be deleted', /delet/i.test(await run('pd take delete shot', 1500)))
+    if (PLAYERS) check('the take can be deleted', /delet/i.test(await run('pd take delete shot', 1500)))
   })
 
   await section('killed server', async () => {

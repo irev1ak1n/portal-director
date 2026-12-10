@@ -146,12 +146,13 @@ function runSuite (suite, env, logFile) {
     child.on('exit', code => {
       clearTimeout(timer)
       fs.writeFileSync(logFile, output)
-      const lines = output.split('\n')
+      const lines = output.split(/\r?\n/)
       resolve({
         suite,
         exit: code,
         passed: lines.filter(l => /^\s+PASS /.test(l)).length,
         failed: lines.filter(l => /^\s+FAIL /.test(l)).map(l => l.trim()),
+        skipped: lines.filter(l => l.includes('  SKIP  ')).length,
         seconds: Math.round((Date.now() - started) / 1000)
       })
     })
@@ -217,7 +218,7 @@ async function main () {
         const ok = result.exit === 0 && result.problems.length === 0
         if (!ok) bad++
         console.log(`${ok ? 'OK  ' : 'FAIL'} ${version.padEnd(8)} ${suite.padEnd(12)} ${result.passed} passed, ` +
-          `${result.failed.length} failed, ${result.problems.length} log problems, ${result.seconds}s`)
+          `${result.failed.length} failed, ${result.skipped} sections skipped, ${result.problems.length} log problems, ${result.seconds}s`)
         for (const line of result.failed.slice(0, 5)) console.log('       ' + line.slice(0, 220))
       }
     } catch (e) {
