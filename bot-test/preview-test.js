@@ -75,6 +75,7 @@ const bots = new Map()
 async function connect (name) {
   const bot = mineflayer.createBot({ host: HOST, port: PORT, username: name, auth: 'offline', version: BOT_VERSION, viewDistance: 'tiny', checkTimeoutInterval: 60000 })
   bot.on('error', e => console.error(`[${name}] error:`, e.message))
+  bot.on('messagestr', m => { if (m.startsWith('[PD]')) log(name, 'sees', m) })
   bots.set(name, bot)
   await new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error(name + ' did not spawn')), 60000)
@@ -113,6 +114,7 @@ async function main () {
   await run('pd set placement air', 300)
   await run('pd set layout random', 300)
 
+  await admin.waitForChunksToLoad()
   let out = await run('pd preview show', 600)
   check('the console cannot show a preview', /needs a player/.test(out), last(out))
 

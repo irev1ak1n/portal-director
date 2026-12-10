@@ -147,6 +147,7 @@ async function main () {
   out = await runBlock('pd list', /Still/)
   check('/pd list shows it', /Still/.test(out), last(out))
   await run('pd remove Still', 2500)
+  await run(`execute in minecraft:overworld run tp Runner ${X0 + 0.5} ${Y} ${Z0 + 0.5}`, 800)
 
   // ---- a name that is not case sensitive, and refusals
   out = await runUntil('pd create portal Upper RUNNER east', /Portal Upper built|no online player/, 60000)

@@ -475,7 +475,10 @@ async function main () {
     let highest = -Infinity
     for (const p of built.filter(q => q.y === floor)) {
       for (let i = 0; i < 4; i++) {
-        const top = await surface(p.axis === 'X' ? p.x + i : p.x, p.axis === 'Z' ? p.z + i : p.z)
+        const x = p.axis === 'X' ? p.x + i : p.x
+        const z = p.axis === 'Z' ? p.z + i : p.z
+        let top = await surface(x, z)
+        while (top !== null && /passed/i.test(await run(`execute if block ${x} ${top} ${z} #minecraft:logs`, 200))) top--
         if (top !== null) highest = Math.max(highest, top)
       }
     }

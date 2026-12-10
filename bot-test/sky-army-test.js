@@ -360,7 +360,8 @@ async function main () {
   }
   check('no two frames touch or overlap', spaced)
   const tick = await mspt()
-  check('the server keeps up: average tick time under 50 ms right after a 40 player run', tick !== null && tick < 50, String(tick))
+  if (tick === null) log('no tick query command on this version, tick time not checked')
+  else check('the server keeps up: average tick time under 50 ms right after a 40 player run', tick < 50, String(tick))
   out = await run('pd sequence stop', 3000)
   check('stop returns all 40', /40 staged players are back/.test(out), last(out))
   await run('pd clear', 6000)

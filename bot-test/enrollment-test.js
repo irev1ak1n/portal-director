@@ -185,7 +185,7 @@ async function main () {
   check('players join through the block again', listed(out, 'Bravo') && listed(out, 'Alpha'), last(out))
   out = await run('pd group enrollment off NULL', 500)
   check('off works like false', /Enrollment is closed/.test(out), last(out))
-  out = await run('pd group enrollment maybe NULL', 500)
+  out = await runUntil('pd group enrollment maybe NULL', /Use .pd group enrollment/)
   check('anything else is refused with the two choices', /enrollment true .* enrollment false/.test(out), last(out))
   out = await run('pd group enrollment true Nogroup', 500)
   check('an unknown group is refused', /no group called Nogroup/.test(out), last(out))
