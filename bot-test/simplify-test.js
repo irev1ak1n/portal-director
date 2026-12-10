@@ -7,7 +7,7 @@
  */
 const fs = require('node:fs')
 const path = require('node:path')
-const { TestServer, settle } = require('./lib/server')
+const { TestServer, settle, SERVER_JAR, BOT_VERSION } = require('./lib/server')
 
 const PORT = +(process.env.PD_PORT || 25591)
 const HOST = '127.0.0.1'
@@ -22,7 +22,7 @@ function check (name, ok, detail = '') {
   checks.push({ name, ok: !!ok, detail })
   console.log(`${ok ? '  PASS' : '  FAIL'}  ${name}${detail ? '  (' + detail + ')' : ''}`)
 }
-const srv = new TestServer({ dir: SERVER_DIR, jar: 'paper-26.3-231.jar' })
+const srv = new TestServer({ dir: SERVER_DIR, jar: SERVER_JAR })
 
 function prepareServer () {
   const text = fs.readFileSync(path.join(SERVER_DIR, 'server.properties'), 'utf8')
@@ -150,7 +150,7 @@ async function main () {
   await sleep(4000)
   await run(`pd set center ${CX} ${Y} ${CZ} world`)
 
-  const bot = mineflayer.createBot({ host: HOST, port: PORT, username: 'PdSimple', auth: 'offline', version: '26.3', checkTimeoutInterval: 60000 })
+  const bot = mineflayer.createBot({ host: HOST, port: PORT, username: 'PdSimple', auth: 'offline', version: BOT_VERSION, checkTimeoutInterval: 60000 })
   bot.on('error', e => console.error('[PdSimple] error:', e.message))
   await new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('bot did not spawn')), 40000)

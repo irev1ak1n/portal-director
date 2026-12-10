@@ -7,7 +7,7 @@
  */
 const fs = require('node:fs')
 const path = require('node:path')
-const { TestServer } = require('./lib/server')
+const { TestServer, SERVER_JAR } = require('./lib/server')
 
 const PORT = +(process.env.PD_PORT || 25591)
 const HOST = '127.0.0.1'
@@ -22,7 +22,7 @@ function check (name, ok, detail = '') {
   checks.push({ name, ok: !!ok, detail })
   console.log(`${ok ? '  PASS' : '  FAIL'}  ${name}${detail ? '  (' + detail + ')' : ''}`)
 }
-const srv = new TestServer({ dir: SERVER_DIR, jar: 'paper-26.3-231.jar' })
+const srv = new TestServer({ dir: SERVER_DIR, jar: SERVER_JAR })
 
 function prepareServer () {
   const text = fs.readFileSync(path.join(SERVER_DIR, 'server.properties'), 'utf8')

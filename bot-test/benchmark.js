@@ -13,7 +13,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { execFileSync } = require('node:child_process')
-const { TestServer } = require('./lib/server')
+const { TestServer, SERVER_JAR, BOT_VERSION } = require('./lib/server')
 
 const args = process.argv.slice(2)
 const opt = (name, fallback) => {
@@ -35,7 +35,7 @@ const REPORT = path.join(__dirname, 'reports')
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const log = (...a) => console.log('[benchmark]', ...a)
-const srv = new TestServer({ dir: SERVER_DIR, jar: 'paper-26.3-231.jar', memory: '3000M' })
+const srv = new TestServer({ dir: SERVER_DIR, jar: SERVER_JAR, memory: '3000M' })
 const body = l => l.replace(/^\[[^\]]*\]: /, '')
 
 function prepareServer () {
@@ -263,7 +263,7 @@ async function main () {
     for (const count of PLAYERS) {
       while (bots.length < count) {
         const name = 'Bm' + String(bots.length + 1).padStart(3, '0')
-        const bot = mineflayer.createBot({ host: HOST, port: PORT, username: name, auth: 'offline', version: '26.3', viewDistance: 'tiny', checkTimeoutInterval: 90000 })
+        const bot = mineflayer.createBot({ host: HOST, port: PORT, username: name, auth: 'offline', version: BOT_VERSION, viewDistance: 'tiny', checkTimeoutInterval: 90000 })
         bot.on('error', () => {})
         await new Promise((resolve, reject) => {
           const t = setTimeout(() => reject(new Error(name + ' did not spawn')), 90000)

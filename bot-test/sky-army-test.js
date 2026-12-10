@@ -7,7 +7,7 @@
  */
 const fs = require('node:fs')
 const path = require('node:path')
-const { TestServer } = require('./lib/server')
+const { TestServer, SERVER_JAR, BOT_VERSION } = require('./lib/server')
 
 const PORT = +(process.env.PD_PORT || 25591)
 const HOST = '127.0.0.1'
@@ -22,7 +22,7 @@ function check (name, ok, detail = '') {
   checks.push({ name, ok: !!ok, detail })
   console.log(`${ok ? '  PASS' : '  FAIL'}  ${name}${detail ? '  (' + String(detail).slice(0, 300) + ')' : ''}`)
 }
-const srv = new TestServer({ dir: SERVER_DIR, jar: 'paper-26.3-231.jar', memory: '2000M' })
+const srv = new TestServer({ dir: SERVER_DIR, jar: SERVER_JAR, memory: '2000M' })
 
 function prepareServer () {
   const text = fs.readFileSync(path.join(SERVER_DIR, 'server.properties'), 'utf8')
@@ -93,7 +93,7 @@ const insideOf = (pos, p, tol = 0.35) => {
 const mineflayer = require('@wp2508/mineflayer')
 const bots = new Map()
 async function connect (name) {
-  const bot = mineflayer.createBot({ host: HOST, port: PORT, username: name, auth: 'offline', version: '26.3', viewDistance: 'tiny', checkTimeoutInterval: 90000 })
+  const bot = mineflayer.createBot({ host: HOST, port: PORT, username: name, auth: 'offline', version: BOT_VERSION, viewDistance: 'tiny', checkTimeoutInterval: 90000 })
   bot.on('error', e => console.error(`[${name}] error:`, e.message))
   bot.seenAt = {}
   bots.set(name, bot)

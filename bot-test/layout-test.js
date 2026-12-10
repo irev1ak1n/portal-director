@@ -10,7 +10,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
 const mineflayer = require('@wp2508/mineflayer')
-const { TestServer, settle } = require('./lib/server')
+const { TestServer, settle, SERVER_JAR, BOT_VERSION } = require('./lib/server')
 
 const PORT = +(process.env.PD_PORT || 25591)
 const HOST = '127.0.0.1'
@@ -26,7 +26,7 @@ function check (name, ok, detail = '') {
   checks.push({ name, ok: !!ok, detail })
   console.log(`${ok ? '  PASS' : '  FAIL'}  ${name}${detail ? '  (' + detail + ')' : ''}`)
 }
-const srv = new TestServer({ dir: SERVER_DIR, jar: 'paper-26.3-231.jar' })
+const srv = new TestServer({ dir: SERVER_DIR, jar: SERVER_JAR })
 
 function offlineUuid (name) {
   const b = crypto.createHash('md5').update('OfflinePlayer:' + name).digest()
@@ -210,7 +210,7 @@ function sameAsExpected (actual, expected) {
 
 const bots = new Map()
 async function connect (username) {
-  const bot = mineflayer.createBot({ host: HOST, port: PORT, username, auth: 'offline', version: '26.3', checkTimeoutInterval: 60000 })
+  const bot = mineflayer.createBot({ host: HOST, port: PORT, username, auth: 'offline', version: BOT_VERSION, checkTimeoutInterval: 60000 })
   bot.on('error', e => console.error(`[${username}] error:`, e.message))
   bot.forced = []
   bot.on('forcedMove', () => bot.forced.push(performance.now()))

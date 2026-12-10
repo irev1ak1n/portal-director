@@ -5,7 +5,7 @@
  */
 const fs = require('node:fs')
 const path = require('node:path')
-const { TestServer } = require('./lib/server')
+const { TestServer, SERVER_JAR } = require('./lib/server')
 
 const dir = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', 'portal-director-play'))
 const port = process.argv[3] || '25592'
@@ -17,7 +17,7 @@ async function main () {
     throw new Error('Refusing to run: the server must be bound to 127.0.0.1:' + port)
   }
   fs.rmSync(path.join(dir, 'world'), { recursive: true, force: true })
-  const srv = new TestServer({ dir, jar: 'paper-26.3-231.jar', memory: '2G' })
+  const srv = new TestServer({ dir, jar: SERVER_JAR, memory: '2G' })
   const run = async (cmd, settle = 500) => {
     const from = srv.lines.length
     srv.command(cmd)
