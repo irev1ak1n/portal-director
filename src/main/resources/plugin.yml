@@ -40,3 +40,4 @@ permissions:
       portaldirector.tnt: true
       portaldirector.scene: true
       portaldirector.sequence: true
+      portaldirector.arena: true
