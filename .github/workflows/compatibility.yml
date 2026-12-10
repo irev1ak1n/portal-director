@@ -3,6 +3,13 @@ name: Server compatibility
 # Starts real Paper servers and joins them with test clients. Running it accepts the Minecraft EULA for those throwaway servers.
 on:
   workflow_dispatch:
+    inputs:
+      suites:
+        description: Suites to run, for example "compat,arena" or "all"
+        default: compat,arena
+      versions:
+        description: JSON list of Minecraft versions, empty for every supported one
+        default: ""
   push:
     branches: [main]
     paths: ["src/**", "build.gradle.kts", "bot-test/**", ".github/workflows/compatibility.yml"]
@@ -11,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: compatibility-${{ github.ref }}
+  group: compatibility-${{ github.ref }}-${{ inputs.suites }}
   cancel-in-progress: true
 
 jobs:
@@ -44,12 +51,12 @@ jobs:
   server:
     needs: jar
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: ${{ inputs.suites == 'all' && 180 || 30 }}
     strategy:
       fail-fast: false
       max-parallel: 6
       matrix:
-        minecraft: ${{ fromJSON(needs.jar.outputs.versions) }}
+        minecraft: ${{ fromJSON(inputs.versions || needs.jar.outputs.versions) }}
     steps:
       - uses: actions/checkout@v4.2.2
 
@@ -73,13 +80,14 @@ jobs:
       - name: Install the test client
         run: npm ci --prefix bot-test
 
-      - name: Run the compatibility suite
+      - name: Run the suites
         env:
           PD_ACCEPT_EULA: "true"
           PD_COMPAT_HOME: ${{ runner.temp }}/compat
+          SUITES: ${{ inputs.suites || 'compat,arena' }}
         run: |
           export PD_JAVA17="$JAVA_HOME_17_X64/bin/java" PD_JAVA21="$JAVA_HOME_21_X64/bin/java" PD_JAVA25="$JAVA_HOME_25_X64/bin/java"
-          node bot-test/matrix.js "${{ matrix.minecraft }}" --suites compat,arena
+          node bot-test/matrix.js "${{ matrix.minecraft }}" --suites "$SUITES"
 
       - name: Keep the logs
         if: always()
