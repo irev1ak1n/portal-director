@@ -144,7 +144,7 @@ async function main () {
     jar: jarName,
     when: new Date().toISOString(),
     machine: { cpus: os.cpus().length, cpuModel: os.cpus()[0].model, totalMemGb: +(os.totalmem() / 2 ** 30).toFixed(1), node: process.version },
-    server: 'Paper 26.3 build 231, -Xmx3000M, view-distance and simulation-distance 2, 127.0.0.1 only',
+    server: SERVER_JAR + ', -Xmx3000M, view-distance and simulation-distance 2, 127.0.0.1 only',
     notes: ['tick time comes from the vanilla "tick query" command (a window of the last 100 ticks), so the worst value is the worst 99th percentile seen, not the single slowest tick',
       'bots are simulated players, not real clients'],
     generation: [],
