@@ -8,6 +8,8 @@ const { EventEmitter } = require('node:events')
 const ANSI = /\x1b\[[0-9;]*m/g
 
 function findJava () {
+  if (process.env.PD_JAVA) return process.env.PD_JAVA
+
   if (process.env.JAVA25_HOME) return path.join(process.env.JAVA25_HOME, 'bin', 'java.exe')
   const jdks = path.join(os.homedir(), '.gradle', 'jdks')
   if (fs.existsSync(jdks)) {
@@ -91,6 +93,8 @@ class TestServer extends EventEmitter {
 }
 
 module.exports = { TestServer }
+module.exports.SERVER_JAR = process.env.PD_SERVER_JAR || 'paper-26.3-231.jar'
+module.exports.BOT_VERSION = process.env.PD_BOT_VERSION || '26.3'
 
 // The plugin saves scenes in the background, so files lag the command by a moment.
 module.exports.settle = (ms = 1500) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
