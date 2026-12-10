@@ -17,6 +17,7 @@ public final class Group {
 
     private final String name;
     private Material joinBlock;
+    private String unknownJoinBlock;
     private final Map<UUID, String> members = new LinkedHashMap<>();
     /** Member uuid to the name of the portal they are linked to. Only members appear here. */
     private final Map<UUID, String> portals = new LinkedHashMap<>();
@@ -40,6 +41,16 @@ public final class Group {
 
     public void joinBlock(Material joinBlock) {
         this.joinBlock = joinBlock;
+        this.unknownJoinBlock = null;
+    }
+
+    /** A saved join block that this server version does not know, so saving does not lose it. */
+    public String unknownJoinBlock() {
+        return unknownJoinBlock;
+    }
+
+    public void unknownJoinBlock(String name) {
+        this.unknownJoinBlock = name;
     }
 
     /** Member uuid to last known name, in join order. */

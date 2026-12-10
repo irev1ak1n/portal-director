@@ -3,6 +3,7 @@ package dev.portaldirector.scene;
 import dev.portaldirector.gen.SquareFacing;
 import dev.portaldirector.model.PortalSpec;
 import dev.portaldirector.util.AtomicFiles;
+import dev.portaldirector.util.YamlFiles;
 import org.bukkit.Axis;
 import org.bukkit.block.BlockFace;
 import org.bukkit.configuration.ConfigurationSection;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.logging.Logger;
 
 /** Reads and writes scenes under {@code scenes/}: a readable .yml and a compact .blocks file per scene. */
 public final class SceneStore {
@@ -89,7 +91,7 @@ public final class SceneStore {
     public Scene load(String name) throws IOException {
         File f = yml(name);
         if (!f.exists()) throw new IOException("No scene named " + name);
-        YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
+        YamlConfiguration y = YamlFiles.read(f);
         Scene scene = new Scene(name, y.getString("world", "world"));
         for (Map<?, ?> m : y.getMapList("portals")) {
             PortalSpec p = new PortalSpec(
@@ -129,6 +131,12 @@ public final class SceneStore {
             }
         }
         return scene;
+    }
+
+    /** Moves a scene that cannot be read out of the way, so a new one with its name does not overwrite it. */
+    public void setAside(String name, Logger log) {
+        YamlFiles.setAside(yml(name), log);
+        YamlFiles.setAside(blocksFile(name), log);
     }
 
     public void delete(String name) {

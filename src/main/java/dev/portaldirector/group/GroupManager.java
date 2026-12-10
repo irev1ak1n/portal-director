@@ -3,6 +3,7 @@ package dev.portaldirector.group;
 import dev.portaldirector.scene.Scene;
 import dev.portaldirector.scene.SceneManager;
 import dev.portaldirector.util.AtomicFiles;
+import dev.portaldirector.util.YamlFiles;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -39,15 +40,22 @@ public final class GroupManager {
         groups.clear();
         byBlock.clear();
         if (!file.exists()) return;
-        YamlConfiguration y = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration y = YamlFiles.readOrSetAside(file, log);
         ConfigurationSection root = y.getConfigurationSection("groups");
         if (root == null) return;
         for (String key : root.getKeys(false)) {
             ConfigurationSection g = root.getConfigurationSection(key);
             if (g == null) continue;
             Group group = new Group(key);
-            Material m = g.getString("join-block") == null ? null : Material.matchMaterial(g.getString("join-block"));
+            String block = g.getString("join-block");
+            Material m = block == null ? null : Material.matchMaterial(block);
             group.joinBlock(m);
+
+            if (block != null && m == null) {
+                group.unknownJoinBlock(block);
+                log.warning("Group " + key + " joins by " + block + ", which this server version does not have. It is kept for later.");
+            }
+
             group.netherTravel(g.getBoolean("nether-travel", false));
             group.visibilityInPortal(g.getBoolean("visibility-in-portal", true));
             group.enrollment(g.getBoolean("enrollment", true));
@@ -83,7 +91,7 @@ public final class GroupManager {
         YamlConfiguration y = new YamlConfiguration();
         for (Group g : groups.values()) {
             String base = "groups." + g.name();
-            y.set(base + ".join-block", g.joinBlock() == null ? null : g.joinBlock().name());
+            y.set(base + ".join-block", g.joinBlock() == null ? g.unknownJoinBlock() : g.joinBlock().name());
             y.set(base + ".nether-travel", g.netherTravel());
             y.set(base + ".visibility-in-portal", g.visibilityInPortal());
             y.set(base + ".enrollment", g.enrollment());

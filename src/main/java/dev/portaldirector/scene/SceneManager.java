@@ -45,7 +45,8 @@ public final class SceneManager {
             try {
                 scenes.put(name, store.load(name));
             } catch (IOException | RuntimeException e) {
-                log.warning("Could not load scene " + name + ": " + e.getMessage());
+                log.severe("Could not load scene " + name + ": " + e.getMessage());
+                store.setAside(name, log);
             }
         }
         current = currentName == null ? null : scenes.get(currentName);

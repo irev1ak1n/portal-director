@@ -6,6 +6,7 @@ import dev.portaldirector.scene.BlockLog;
 import dev.portaldirector.scene.RemovalJob;
 import dev.portaldirector.scene.Scene;
 import dev.portaldirector.scene.SceneStore;
+import dev.portaldirector.util.YamlFiles;
 import dev.portaldirector.util.AtomicFiles;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -63,18 +64,19 @@ public final class NetherLinks {
         try {
             if (store.exists("links")) loaded = store.load("links");
         } catch (IOException | RuntimeException e) {
-            plugin.getLogger().warning("Could not load the Nether portal pairs: " + e.getMessage());
+            plugin.getLogger().severe("Could not load the Nether portal pairs: " + e.getMessage());
+            store.setAside("links", plugin.getLogger());
         }
         this.nether = loaded != null ? loaded : new Scene("links", "");
         if (pairsFile.exists()) {
-            YamlConfiguration y = YamlConfiguration.loadConfiguration(pairsFile);
+            YamlConfiguration y = YamlFiles.readOrSetAside(pairsFile, plugin.getLogger());
             var section = y.getConfigurationSection("pairs");
             if (section != null) {
                 for (String k : section.getKeys(false)) pairs.put(k.replace('|', '/'), section.getInt(k));
             }
         }
         if (memoryFile.exists()) {
-            YamlConfiguration y = YamlConfiguration.loadConfiguration(memoryFile);
+            YamlConfiguration y = YamlFiles.readOrSetAside(memoryFile, plugin.getLogger());
             for (String line : y.getStringList("spots")) {
                 String[] part = line.split("=");
                 if (part.length != 2) continue;

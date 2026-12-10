@@ -1,6 +1,7 @@
 package dev.portaldirector.sequence;
 
 import dev.portaldirector.util.AtomicFiles;
+import dev.portaldirector.util.YamlFiles;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -28,7 +29,7 @@ public final class SeqSettings {
     public void load() {
         changed.clear();
         if (!file.exists()) return;
-        YamlConfiguration y = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration y = YamlFiles.readOrSetAside(file, log);
         for (String seq : y.getKeys(false)) {
             ConfigurationSection s = y.getConfigurationSection(seq);
             if (s == null) continue;
