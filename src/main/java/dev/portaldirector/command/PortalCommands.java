@@ -166,6 +166,11 @@ final class PortalCommands {
         final boolean forced = force;
         SinglePortal.load(world, probe).whenComplete((v, err) ->
                 Tasks.mainThread(pl, () -> {
+                    if (err != null) {
+                        Msg.err(s, "The area did not load, so nothing was built. Try again.");
+                        return;
+                    }
+
                     try {
                         build(s, w, scene, name, x, y, z, facing, forced);
                     } catch (IllegalArgumentException | IllegalStateException e) {

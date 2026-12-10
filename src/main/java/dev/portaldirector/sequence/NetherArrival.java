@@ -131,6 +131,8 @@ final class NetherArrival extends Sequence {
         CompletableFuture<Void> loaded = existing != null ? CompletableFuture.completedFuture(null) : SinglePortal.load(world, probe);
         loaded.whenComplete((v, err) -> Tasks.mainThread(pl, () -> {
             try {
+                if (err != null) throw new IllegalStateException("the area did not load, try again");
+
                 PortalSpec spec = existing != null ? existing : SinglePortal.build(pl, world, scene, portalName, t.x(), t.y(), t.z(), facing, false);
                 pl.netherLinks().whenSettled(() -> arrive(s, world, scene, spec, portalName, g, distance));
             } catch (RuntimeException e) {

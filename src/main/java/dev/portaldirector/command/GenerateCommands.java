@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.Random;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 /** Generating portals and the settings that shape them. */
 final class GenerateCommands {
@@ -385,8 +386,13 @@ final class GenerateCommands {
         for (int cx = (minX - 8) >> 4; cx <= (maxX + 8) >> 4; cx++) {
             for (int cz = (minZ - 8) >> 4; cz <= (maxZ + 8) >> 4; cz++) loads.add(c.world().getChunkAtAsync(cx, cz, true));
         }
-        CompletableFuture.allOf(loads.toArray(new CompletableFuture<?>[0])).whenComplete((v, err) ->
+        CompletableFuture.allOf(loads.toArray(new CompletableFuture<?>[0])).orTimeout(60, TimeUnit.SECONDS).whenComplete((v, err) ->
                 Tasks.mainThread(pl, () -> {
+                    if (err != null) {
+                        Msg.err(s, "The area did not load, so nothing was built. Try again.");
+                        return;
+                    }
+
                     try {
                         buildFormation(s, scene, c, layoutPlan, ground, partial);
                     } catch (IllegalArgumentException | IllegalStateException e) {

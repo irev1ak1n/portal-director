@@ -5,6 +5,7 @@ import dev.portaldirector.db.Journal;
 import dev.portaldirector.gen.BukkitTerrain;
 import dev.portaldirector.gen.CachedTerrain;
 import dev.portaldirector.gen.ChunkHold;
+import dev.portaldirector.gen.ChunkQueue;
 import dev.portaldirector.gen.PortalEdits;
 import dev.portaldirector.gen.PortalPlanner;
 import dev.portaldirector.gen.Terrain;
@@ -17,13 +18,9 @@ import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.scheduler.BukkitTask;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
-import java.util.Set;
 import java.util.random.RandomGenerator;
 
 /**
@@ -134,12 +131,8 @@ public final class FloatingRun implements SequenceManager.Active {
     private final RandomGenerator rnd = new Random();
     private final Bordered terrain;
     private final SkyPlanner.Run planner;
-    private final Deque<long[]> chunksToLoad = new ArrayDeque<>();
-    private final Set<Long> requested = new HashSet<>();
+    private final ChunkQueue chunks = new ChunkQueue(this::load);
     private final ChunkHold hold;
-    private int outstanding;
-    private int loaded;
-    private int totalChunks;
     private int loadedRadius;
 
     private Phase phase = Phase.LOAD;
@@ -258,7 +251,7 @@ public final class FloatingRun implements SequenceManager.Active {
     @Override
     public String describe() {
         return switch (phase) {
-            case LOAD -> sequence + ": loading the area, " + loaded + " of " + totalChunks + " chunks";
+            case LOAD -> sequence + ": loading the area, " + chunks.loaded() + " of " + chunks.total() + " chunks";
             case PLAN -> sequence + ": finding spots, " + planner.placed().size() + " of " + strategy.need() + " portals so far";
             case RUN -> sequence + ": " + strategy.progress(this);
             case DONE -> sequence + ": finished";
@@ -290,40 +283,32 @@ public final class FloatingRun implements SequenceManager.Active {
         }
     }
 
-    private static long key(int x, int z) {
-        return ((long) x << 32) | (z & 0xFFFFFFFFL);
-    }
-
     /** Queues the chunks of a square around the center that were not asked for yet. */
     private void request(int radius) {
         int r = radius * 105 / 100 + 8;
         for (int x = (cx - r) >> 4; x <= (cx + r) >> 4; x++) {
             for (int z = (cz - r) >> 4; z <= (cz + r) >> 4; z++) {
-                if (requested.add(key(x, z))) {
-                    chunksToLoad.add(new long[]{x, z});
-                    totalChunks++;
-                }
+                chunks.add(x, z);
             }
         }
         loadedRadius = Math.max(loadedRadius, radius);
         phase = Phase.LOAD;
     }
 
-    private void loadStep() {
-        while (outstanding < pl.settings().chunkLoadsAtOnce && !chunksToLoad.isEmpty()) {
-            long[] c = chunksToLoad.poll();
-            int x = (int) c[0];
-            int z = (int) c[1];
-            outstanding++;
-            world.getChunkAtAsync(x, z, true).whenComplete((chunk, err) ->
-                    Tasks.mainThread(pl, () -> {
-                        outstanding--;
-                        loaded++;
+    private void load(int x, int z, Runnable arrived) {
+        world.getChunkAtAsync(x, z, true).whenComplete((chunk, err) ->
+                Tasks.mainThread(pl, () -> {
+                    if (err == null) hold.add(x, z);
 
-                        if (err == null) hold.add(x, z);
-                    }));
-        }
-        if (chunksToLoad.isEmpty() && outstanding == 0) phase = Phase.PLAN;
+                    arrived.run();
+                }));
+    }
+
+    private void loadStep() {
+        int skipped = chunks.step(pl.settings().chunkLoadsAtOnce);
+
+        if (skipped > 0) pl.getLogger().warning(sequence + ": " + skipped + " chunks did not load in time, planning without them");
+        if (chunks.done()) phase = Phase.PLAN;
     }
 
     private void planStep() {

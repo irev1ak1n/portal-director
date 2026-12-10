@@ -17,11 +17,9 @@ import org.bukkit.scheduler.BukkitTask;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -49,11 +47,8 @@ public final class GenerationJob implements Job {
     private final int centerX;
     private final int centerZ;
     private final Consumer<Result> onDone;
-    private final Deque<long[]> chunksToLoad = new ArrayDeque<>();
+    private final ChunkQueue chunks = new ChunkQueue(this::load);
     private final ChunkHold hold;
-    private final int totalChunks;
-    private int outstandingLoads;
-    private int loaded;
 
     private Phase phase = Phase.LOAD;
     private BukkitTask task;
@@ -85,9 +80,8 @@ public final class GenerationJob implements Job {
                 existing, scene.nextId(), new Random());
         int r = settings.gen.effectiveRadius() + 8;
         for (int chunkX = (cx - r) >> 4; chunkX <= (cx + r) >> 4; chunkX++) {
-            for (int chunkZ = (cz - r) >> 4; chunkZ <= (cz + r) >> 4; chunkZ++) chunksToLoad.add(new long[]{chunkX, chunkZ});
+            for (int chunkZ = (cz - r) >> 4; chunkZ <= (cz + r) >> 4; chunkZ++) chunks.add(chunkX, chunkZ);
         }
-        this.totalChunks = chunksToLoad.size();
     }
 
     /** Builds portals that were already planned and checked, in the order given. */
@@ -103,16 +97,14 @@ public final class GenerationJob implements Job {
         this.planner = null;
         this.centerX = 0;
         this.centerZ = 0;
-        Set<Long> seen = new HashSet<>();
         for (PortalSpec p : fixed) {
             int[] b = p.box();
             for (int cx = b[0] >> 4; cx <= b[3] >> 4; cx++) {
                 for (int cz = b[2] >> 4; cz <= b[5] >> 4; cz++) {
-                    if (seen.add(key(cx, cz))) chunksToLoad.add(new long[]{cx, cz});
+                    chunks.add(cx, cz);
                 }
             }
         }
-        this.totalChunks = chunksToLoad.size();
     }
 
     public GenerationJob metrics(Metrics metrics) {
@@ -123,7 +115,7 @@ public final class GenerationJob implements Job {
 
     /** Number of chunks the area covers, for the safety limit. */
     public int chunkCount() {
-        return totalChunks;
+        return chunks.total();
     }
 
     /** Called now and then while a delayed sequence runs, so a crash loses little. */
@@ -138,7 +130,7 @@ public final class GenerationJob implements Job {
     @Override
     public String describe() {
         return switch (phase) {
-            case LOAD -> "loading the area: " + loaded + " of " + totalChunks + " chunks";
+            case LOAD -> "loading the area: " + chunks.loaded() + " of " + chunks.total() + " chunks";
             case PLAN -> "finding spots: " + (planner == null ? 0 : planner.placed().size()) + " portals so far";
             case BUILD -> completed + "/" + toBuild.size() + " portals created";
             case DONE -> "finished";
@@ -173,27 +165,37 @@ public final class GenerationJob implements Job {
         }
     }
 
-    private void loadStep() {
-        while (outstandingLoads < settings.chunkLoadsAtOnce && !chunksToLoad.isEmpty()) {
-            long[] c = chunksToLoad.poll();
-            int x = (int) c[0];
-            int z = (int) c[1];
-            outstandingLoads++;
-            world.getChunkAtAsync(x, z, true).whenComplete((chunk, err) ->
-                    Tasks.mainThread(plugin, () -> {
-                        outstandingLoads--;
-                        loaded++;
+    private void load(int x, int z, Runnable arrived) {
+        world.getChunkAtAsync(x, z, true).whenComplete((chunk, err) ->
+                Tasks.mainThread(plugin, () -> {
+                    if (err == null) hold.add(x, z);
 
-                        if (err == null) hold.add(x, z);
-                    }));
-        }
-        if (chunksToLoad.isEmpty() && outstandingLoads == 0) {
+                    arrived.run();
+                }));
+    }
+
+    private void loadStep() {
+        int skipped = chunks.step(settings.chunkLoadsAtOnce);
+
+        if (skipped > 0) {
+            plugin.getLogger().warning(skipped + " chunks did not load in time, carrying on without them");
+
+            // A fixed formation cannot be moved elsewhere, so building it would freeze the server.
             if (fixed != null) {
-                toBuild = fixed;
-                phase = Phase.BUILD;
-            } else {
-                phase = Phase.PLAN;
+                error = "the area did not load, so nothing was built";
+                cancelled = true;
+                finish();
+                return;
             }
+        }
+
+        if (!chunks.done()) return;
+
+        if (fixed != null) {
+            toBuild = fixed;
+            phase = Phase.BUILD;
+        } else {
+            phase = Phase.PLAN;
         }
     }
 
@@ -286,9 +288,5 @@ public final class GenerationJob implements Job {
         hold.releaseAll();
         onDone.accept(new Result(planner != null ? planner.requested() : toBuild.size(), completed, planner == null ? 0 : planner.rejected(), cancelled, error != null, error,
                 planner == null ? Map.of() : planner.reasons()));
-    }
-
-    private static long key(int x, int z) {
-        return ((long) x << 32) | (z & 0xFFFFFFFFL);
     }
 }

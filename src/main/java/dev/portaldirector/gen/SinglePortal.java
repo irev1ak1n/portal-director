@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 /** Building one named portal at exact coordinates: the checks, the chunk loading and the build. Used by /pd create portal and by sequences. */
 public final class SinglePortal {
@@ -60,7 +61,7 @@ public final class SinglePortal {
         for (int cx = box[0] >> 4; cx <= box[3] >> 4; cx++) {
             for (int cz = box[2] >> 4; cz <= box[5] >> 4; cz++) loads.add(world.getChunkAtAsync(cx, cz, true));
         }
-        return CompletableFuture.allOf(loads.toArray(new CompletableFuture<?>[0]));
+        return CompletableFuture.allOf(loads.toArray(new CompletableFuture<?>[0])).orTimeout(30, TimeUnit.SECONDS);
     }
 
     /** Builds the portal and adds it to the scene. Call on the main thread once its chunks are loaded. */
