@@ -1,0 +1,90 @@
+name: Server compatibility
+
+# Starts real Paper servers and joins them with test clients. Running it accepts the Minecraft EULA for those throwaway servers.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["src/**", "build.gradle.kts", "bot-test/**", ".github/workflows/compatibility.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compatibility-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  jar:
+    runs-on: ubuntu-24.04
+    outputs:
+      versions: ${{ steps.versions.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - uses: actions/setup-java@v4.7.1
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@v4.4.1
+
+      - name: Build the jar
+        run: ./gradlew jar --console=plain
+
+      - name: List the versions
+        id: versions
+        run: echo "list=$(jq -c 'keys_unsorted' bot-test/versions.json)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4.6.2
+        with:
+          name: tested-jar
+          path: build/libs/*.jar
+
+  server:
+    needs: jar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        minecraft: ${{ fromJSON(needs.jar.outputs.versions) }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - uses: actions/download-artifact@v4.3.0
+        with:
+          name: tested-jar
+          path: build/libs
+
+      - uses: actions/setup-java@v4.7.1
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            21
+            25
+
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+
+      - name: Install the test client
+        run: npm ci --prefix bot-test
+
+      - name: Run the compatibility suite
+        env:
+          PD_ACCEPT_EULA: "true"
+          PD_COMPAT_HOME: ${{ runner.temp }}/compat
+        run: |
+          export PD_JAVA17="$JAVA_HOME_17_X64/bin/java" PD_JAVA21="$JAVA_HOME_21_X64/bin/java" PD_JAVA25="$JAVA_HOME_25_X64/bin/java"
+          node bot-test/matrix.js "${{ matrix.minecraft }}"
+
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: compat-${{ matrix.minecraft }}
+          path: ${{ runner.temp }}/compat/results
+          if-no-files-found: ignore

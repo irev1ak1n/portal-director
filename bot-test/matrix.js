@@ -17,7 +17,7 @@ const { TestServer } = require('./lib/server')
 const ROOT = path.resolve(__dirname, '..')
 const HOME = path.resolve(process.env.PD_COMPAT_HOME || path.join(ROOT, '..', 'mc-compat'))
 const VERSIONS = require('./versions.json')
-const ALL_SUITES = ['compat', 'enrollment', 'facing', 'groups', 'layout', 'names', 'nether-link', 'preview', 'reveal',
+const ALL_SUITES = ['compat', 'arena', 'enrollment', 'facing', 'groups', 'layout', 'names', 'nether-link', 'preview', 'reveal',
   'sequence', 'simplify', 'sky-army', 'takes', 'target']
 const SUITE_TIMEOUT = 25 * 60 * 1000
 
@@ -76,6 +76,31 @@ async function paperJar (version) {
   return file
 }
 
+/** The newest WorldEdit for this version, or the one pinned for servers whose Java is too old for it. */
+async function worldEditJar (version) {
+  const pinned = VERSIONS[version].worldedit
+  const headers = { 'User-Agent': 'plugin-compat-matrix/1.0' }
+  const releases = await (await fetch('https://api.modrinth.com/v2/project/worldedit/version', { headers })).json()
+  const usable = releases.filter(r => r.game_versions.includes(version) && r.loaders.some(l => l === 'paper' || l === 'bukkit'))
+  const chosen = pinned
+    ? usable.find(r => r.version_number === pinned)
+    : usable.find(r => r.version_type === 'release') || usable[0]
+  if (!chosen) return null
+
+  const download = chosen.files.find(f => f.primary) || chosen.files[0]
+  const file = path.join(HOME, 'cache', download.filename)
+  if (fs.existsSync(file)) return file
+
+  const bytes = Buffer.from(await (await fetch(download.url, { headers })).arrayBuffer())
+  if (crypto.createHash('sha512').update(bytes).digest('hex') !== download.hashes.sha512) {
+    throw new Error('Checksum mismatch for ' + download.filename)
+  }
+
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, bytes)
+  return file
+}
+
 const freePort = () => new Promise((resolve, reject) => {
   const probe = net.createServer()
   probe.on('error', reject)
@@ -92,15 +117,16 @@ function pluginJar () {
   return path.join(libs, jars[0])
 }
 
-function prepare (version, paper, port) {
+function prepare (version, paper, port, { level = 'flat', worldEdit = null } = {}) {
   const dir = path.join(HOME, 'servers', version)
   const plugins = path.join(dir, 'plugins')
   fs.mkdirSync(plugins, { recursive: true })
 
   fs.copyFileSync(paper, path.join(dir, 'server.jar'))
   for (const old of fs.readdirSync(plugins)) {
-    if (/^PortalDirector.*\.jar$/.test(old)) fs.rmSync(path.join(plugins, old))
+    if (/^(PortalDirector|worldedit).*\.jar$/i.test(old)) fs.rmSync(path.join(plugins, old))
   }
+  if (worldEdit) fs.copyFileSync(worldEdit, path.join(plugins, path.basename(worldEdit)))
   fs.copyFileSync(pluginJar(), path.join(plugins, path.basename(pluginJar())))
   for (const world of ['world', 'world_nether', 'world_the_end', path.join('plugins', 'PortalDirector')]) {
     fs.rmSync(path.join(dir, world), { recursive: true, force: true })
@@ -109,7 +135,7 @@ function prepare (version, paper, port) {
   fs.writeFileSync(path.join(dir, 'eula.txt'), 'eula=true\n')
   fs.writeFileSync(path.join(dir, 'server.properties'), [
     'server-ip=127.0.0.1', `server-port=${port}`, 'online-mode=false', 'enforce-secure-profile=false',
-    'level-type=minecraft\\:flat', 'level-seed=portaltest', 'generate-structures=false', 'difficulty=peaceful',
+    `level-type=minecraft\\:${level}`, 'level-seed=portaltest', 'generate-structures=false', 'difficulty=peaceful',
     'spawn-protection=0', 'white-list=false', 'view-distance=6', 'simulation-distance=4', 'max-players=60', 'pause-when-empty-seconds=-1',
     'spawn-monsters=false', 'spawn-animals=false', 'spawn-npcs=false', 'motd=compat test (localhost only)', ''
   ].join('\n'))
@@ -198,7 +224,16 @@ async function main () {
       for (const suite of suites) {
         const consoleLog = path.join(out, suite + '-server.log')
         fs.rmSync(consoleLog, { force: true })
-        prepare(version, await paperJar(version), port)
+        // The compatibility suites expect a flat world; the older feature suites were written for normal terrain.
+        const options = { level: suite === 'compat' || suite === 'arena' ? 'flat' : 'normal' }
+        if (suite === 'arena') {
+          options.worldEdit = await worldEditJar(version)
+          if (!options.worldEdit) {
+            console.log(`SKIP ${version.padEnd(8)} arena        no WorldEdit has been published for this version`)
+            continue
+          }
+        }
+        prepare(version, await paperJar(version), port, options)
 
         const env = {
           ...process.env,

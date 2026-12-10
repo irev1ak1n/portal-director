@@ -1,8 +1,8 @@
 {
-  "1.20": { "build": 17, "java": 17, "client": "1.20.1", "api": "1.20-R0.1-SNAPSHOT" },
-  "1.20.1": { "build": 196, "java": 17, "client": "1.20.1", "api": "1.20.1-R0.1-SNAPSHOT" },
-  "1.20.2": { "build": 318, "java": 17, "client": "1.20.2", "api": "1.20.2-R0.1-SNAPSHOT" },
-  "1.20.4": { "build": 499, "java": 17, "client": "1.20.4", "api": "1.20.4-R0.1-SNAPSHOT" },
+  "1.20": { "build": 17, "java": 17, "client": "1.20.1", "api": "1.20-R0.1-SNAPSHOT", "worldedit": "7.3.0" },
+  "1.20.1": { "build": 196, "java": 17, "client": "1.20.1", "api": "1.20.1-R0.1-SNAPSHOT", "worldedit": "7.3.0" },
+  "1.20.2": { "build": 318, "java": 17, "client": "1.20.2", "api": "1.20.2-R0.1-SNAPSHOT", "worldedit": "7.3.0" },
+  "1.20.4": { "build": 499, "java": 17, "client": "1.20.4", "api": "1.20.4-R0.1-SNAPSHOT", "worldedit": "7.3.0" },
   "1.20.5": { "build": 22, "java": 21, "client": "1.20.6", "api": null },
   "1.20.6": { "build": 151, "java": 21, "client": "1.20.6", "api": "1.20.6-R0.1-SNAPSHOT" },
   "1.21": { "build": 130, "java": 21, "client": "1.21.1", "api": "1.21-R0.1-SNAPSHOT" },

@@ -420,6 +420,7 @@ async function main () {
   }, { players: true })
 
   await section('restart', async () => {
+    await run('pd clear', 6000)
     await run('pd set count 2')
     await until('pd create', /Built \d+/, 120000)
     await run('pd set count 5')
