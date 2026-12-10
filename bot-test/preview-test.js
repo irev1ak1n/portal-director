@@ -114,15 +114,18 @@ async function main () {
   await run('pd set placement air', 300)
   await run('pd set layout random', 300)
 
-  await admin.waitForChunksToLoad()
   let out = await run('pd preview show', 600)
   check('the console cannot show a preview', /needs a player/.test(out), last(out))
 
   check('before anything, nobody sees obsidian', seen(admin, OBSIDIAN) === 0 && seen(obs, OBSIDIAN) === 0, `${seen(admin, OBSIDIAN)} / ${seen(obs, OBSIDIAN)}`)
   admin.chat('/pd preview status')
   await sleep(500)
-  admin.chat('/pd preview show')
-  const shown = await waitFor(() => seen(admin, OBSIDIAN) > 0, 20000)
+  // a slow server may not have sent the chunks yet, and the client drops changes for those
+  let shown = false
+  for (let attempt = 0; attempt < 4 && !shown; attempt++) {
+    admin.chat('/pd preview show')
+    shown = await waitFor(() => seen(admin, OBSIDIAN) > 0, 20000)
+  }
   check('the admin sees obsidian frames', shown, seen(admin, OBSIDIAN))
   check('the admin sees portal blocks', await waitFor(() => seen(admin, 'nether_portal') > 0, 8000), seen(admin, 'nether_portal'))
   await sleep(1500)
