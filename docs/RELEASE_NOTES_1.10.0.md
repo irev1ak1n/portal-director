@@ -10,6 +10,7 @@ One jar for Paper 1.20 to 26.4. Existing commands, config, scenes and groups wor
 - A group's join block that the running version does not know is kept in `groups.yml`.
 - `portaldirector.admin` now grants `portaldirector.arena`.
 - A command or sequence no longer waits forever when the server never finishes loading a chunk.
+- Crimson and warped nylium count as natural ground, so a portal in a Nether forest no longer needs `force`.
 
 **Notes**
 - No Paper builds exist for 1.20.3, 1.21.2 and 26.1. On 26.4 only the server side was tested, because no test client supports it yet.

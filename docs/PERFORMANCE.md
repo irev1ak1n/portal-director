@@ -110,7 +110,7 @@ The TNT minecart count differs because the strike is random. Sky Army difference
 
 ## 1.9.0 against 1.10.0
 
-Supporting older versions lowered the compile target from Java 25 and the Paper 26.3 API to Java 17 and the 1.20 API. This checks that nothing got slower. Both jars ran the live benchmark twice each, alternating, on Paper 26.3 build 273, otherwise with the conditions above. Another Minecraft server was running on the machine, so treat small differences as noise.
+Supporting older versions lowered the compile target from Java 25 and the Paper 26.3 API to Java 17 and the 1.20 API. This checks that nothing got slower. Both jars ran the live benchmark twice each, alternating, on Paper 26.3 build 273, otherwise with the conditions above. Another Minecraft server was running on the machine, so treat small differences as noise. These runs were made before the later change that gives up on chunks which never load.
 
 Mean time over 3 cycles, shown as run 1 / run 2:
 

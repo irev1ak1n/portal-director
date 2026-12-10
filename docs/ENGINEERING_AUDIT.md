@@ -164,6 +164,7 @@ A second pass while adding support for Paper 1.20 to 26.4.
 | A join block unknown to the running version was dropped from `groups.yml` on the next save | Medium | Fixed: the name is kept. Covered by `DamagedFilesTest` |
 | `portaldirector.admin` did not grant `portaldirector.arena` | Low | Fixed. Covered by `PluginDescriptorTest` |
 | Building and Sky Army waited forever when Paper never completed a chunk load (seen on 1.20 and 1.21.11) | Medium (job stuck until stopped) | Fixed: stuck chunks are skipped after 30 seconds, or the command says the area did not load. Covered by `ChunkQueueTest` |
+| Crimson and warped nylium were treated as player builds, so portals on Nether forest ground were refused | Low | Fixed, covered by `NaturalBlocksTest` |
 
 Checked with no finding: every `/pd` subcommand is permission-checked, names that become file names are limited to letters, numbers, `-` and `_`, the TNT launch limit is enforced, and data files are written atomically. The release jar contains only the plugin's classes, `plugin.yml` and `config.yml`, so it ships no third-party code.
 
