@@ -153,3 +153,17 @@ Live suites at the baseline: names had one late-reply flake, simplify had two ch
 - The take commands wait a few milliseconds on the database from the main thread (small queries); the operation history never waits.
 - Nether Arrival and `/pd remove` are not written to the operation history yet.
 - Nothing has been checked visually in a real client, and no real clients were used for performance.
+
+## Review for 1.10.0
+
+A second pass while adding support for Paper 1.20 to 26.4.
+
+| Finding | Severity | State |
+|---|---|---|
+| A damaged scene, group, pairing or sequence file was read as empty and then overwritten, losing what it held | High (data loss) | Fixed: the file is set aside as `<name>.broken-<date>`. Covered by `DamagedFilesTest` |
+| A join block unknown to the running version was dropped from `groups.yml` on the next save | Medium | Fixed: the name is kept. Covered by `DamagedFilesTest` |
+| `portaldirector.admin` did not grant `portaldirector.arena` | Low | Fixed. Covered by `PluginDescriptorTest` |
+
+Checked with no finding: every `/pd` subcommand is permission-checked, names that become file names are limited to letters, numbers, `-` and `_`, the TNT launch limit is enforced, and data files are written atomically. The release jar contains only the plugin's classes, `plugin.yml` and `config.yml`, so it ships no third-party code.
+
+`npm audit` reports 6 moderate advisories (`uuid`, reached through the Microsoft and Mojang login libraries) in the test client under `bot-test`. It is used only against offline test servers on 127.0.0.1 and is not part of the plugin.

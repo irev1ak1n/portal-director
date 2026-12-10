@@ -28,7 +28,15 @@ PortalDirector brings these mechanics together in one place. You can generate an
 
 On that page, scroll to **Assets** and click `PortalDirector-<version>.jar`. That file is the whole plugin.
 
-**Requirements:** a **Paper** server for **Minecraft 26.3** and **Java 25**. Other Minecraft versions, Spigot and Folia are not supported.
+**Requirements:** a **Paper** server for **Minecraft 1.20 to 26.4**. One jar covers all of them. Spigot and Folia are not supported.
+
+| Minecraft | Java your server needs |
+|---|---|
+| 1.20 to 1.20.4 | 17 or newer |
+| 1.20.5 to 1.21.11 | 21 or newer |
+| 26.1 and newer | 25 or newer |
+
+Paper never published builds for 1.20.3, 1.21.2 and 26.1, and 26.4 has only been tested without players. See [Compatibility](docs/COMPATIBILITY.md) for what was tested on each version.
 
 Only the **server owner or admin** installs PortalDirector. **Players don't download or install anything.**
 
@@ -203,6 +211,7 @@ To give limited access instead, use a permissions plugin such as [LuckPerms](htt
 
 ## More documentation
 
+- [Compatibility and testing](docs/COMPATIBILITY.md)
 - [Takes, arena restore and preview](docs/TAKES.md)
 - [Database and crash recovery](docs/DATABASE.md)
 - [Performance and benchmarks](docs/PERFORMANCE.md)

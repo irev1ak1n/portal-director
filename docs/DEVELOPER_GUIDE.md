@@ -4,7 +4,7 @@ For server owners, the [README](../README.md) is all you need. This page is for 
 
 ## Requirements
 
-- A JDK to run Gradle. The build uses a Gradle toolchain for Java 25.
+- A JDK 21 or newer to run Gradle. The build uses a Gradle toolchain for Java 25, which compiles the plugin down to Java 17 and runs the tests.
 - Git.
 
 ## Building
@@ -17,7 +17,18 @@ cd portal-director
 
 On Windows use `gradlew.bat build`. The plugin jar is written to `build/libs/PortalDirector-<version>.jar`. It contains only the plugin classes, `plugin.yml` and `config.yml`. Paper's API is `compileOnly`, so nothing is bundled.
 
-Pinned versions (in `build.gradle.kts`): Paper API 26.3.build.231-stable, MockBukkit (v26.3) 4.119.0, JUnit 6.1.3, Java 25.
+Pinned versions (in `build.gradle.kts`): the plugin compiles against the Paper 1.20 API for Java 17; the tests use Paper API 26.3.build.231-stable, MockBukkit (v26.3) 4.119.0, JUnit 6.1.3 and Java 25.
+
+## Supporting many versions
+
+One jar serves every version, so there are no adapters, no reflection and no server internals. Keep it that way:
+
+- Use only API that exists in Paper 1.20. Compiling against 1.20 enforces this.
+- `plugin.yml` says `api-version: '1.20'`.
+- Refer to newer blocks by name, not by constant (see `NaturalBlocks`).
+- `node scripts/check-apis.js` compiles the sources against the API of every version in `bot-test/versions.json`.
+
+To add a Minecraft version, add it to `bot-test/versions.json`, run `node bot-test/matrix.js <version>` and update [COMPATIBILITY.md](COMPATIBILITY.md).
 
 ## Tests
 
@@ -88,7 +99,7 @@ Scenes are saved in the background, so a test that reads a scene file right afte
 
 ### Unit tests and CI
 
-`./gradlew build` runs the unit tests (JUnit and MockBukkit). `.github/workflows/build.yml` runs the same on every push and pull request with pinned action versions, checks the Gradle wrapper, builds the jar twice and compares the two (the jar is reproducible), and keeps the test report and jar as artifacts. It does not publish a release.
+`./gradlew build` runs the unit tests (JUnit and MockBukkit). `.github/workflows/compatibility.yml` runs the compatibility and arena suites on every supported server version. `.github/workflows/build.yml` runs the same as `./gradlew build` on every push and pull request with pinned action versions, checks the Gradle wrapper, builds the jar twice and compares the two (the jar is reproducible), and keeps the test report and jar as artifacts. It does not publish a release.
 
 ### Regression checklist before a release
 

@@ -107,3 +107,31 @@ The TNT minecart count differs because the strike is random. Sky Army difference
 - Keep the per tick block budget (`generate.blocks-per-tick`, 400 by default) low on a busy server. Build time grows with it, tick time grows with it too.
 - Build very large scenes in several `/pd create` runs rather than one if the server is also busy with players.
 - When something feels slow, run `/pd diagnostics` first, then a Spark profile.
+
+## 1.9.0 against 1.10.0
+
+Supporting older versions lowered the compile target from Java 25 and the Paper 26.3 API to Java 17 and the 1.20 API. This checks that nothing got slower. Both jars ran the live benchmark twice each, alternating, on Paper 26.3 build 273, otherwise with the conditions above. Another Minecraft server was running on the machine, so treat small differences as noise.
+
+Mean time over 3 cycles, shown as run 1 / run 2:
+
+| Step | 1.9.0 | 1.10.0 |
+|---|---|---|
+| Build 10 portals | 622 / 636 ms | 640 / 622 ms |
+| Build 30 portals | 1263 / 1307 ms | 1282 / 1263 ms |
+| Build 100 portals | 2930 / 2957 ms | 2937 / 2928 ms |
+| Build 250 portals | 4696 / 4711 ms | 4689 / 4667 ms |
+| Clear 100 portals | 322 / 319 ms | 324 / 340 ms |
+| Clear 250 portals | 678 / 667 ms | 680 / 685 ms |
+| TNT Strike | 10.2 / 11.0 s | 11.0 / 10.9 s |
+| Sky Army, 10 bots, ready | 6.8 / 5.4 s | 5.5 / 5.4 s |
+| Sky Army, 20 bots, ready | 9.1 / 9.7 s | 9.3 / 11.3 s |
+| Sky Army, 40 bots, ready | 18.7 / 19.3 s | 25.3 / 16.9 s |
+| Shutdown with 250 portals | 2.5 / 2.6 s | 2.6 / 2.9 s |
+
+Time the server spends enabling the plugin, 6 starts each, alternating: 1.9.0 median 770 ms (657 to 947), 1.10.0 median 712 ms (647 to 877).
+
+All four runs kept all 250 portals over the restart and logged no warnings and no errors.
+
+- Build and clear times match within the difference between two runs of the same jar.
+- **Tick times and memory could not be compared.** Two runs of the same jar differed by several times (worst 99th percentile tick with 10 Sky Army bots: 129 ms and 1951 ms on 1.10.0), so no claim is made about them either way.
+- Performance was measured on 26.3 only. Older versions were tested for behaviour, not speed.
