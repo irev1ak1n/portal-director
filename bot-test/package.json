@@ -3,6 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "description": "Local bot harness for PortalDirector. Not part of the plugin.",
-  "engines": { "node": ">=22" },
-  "dependencies": { "@wp2508/mineflayer": "4.42.6" }
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@wp2508/mineflayer": "4.42.10"
+  }
 }
