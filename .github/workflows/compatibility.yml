@@ -79,7 +79,7 @@ jobs:
           PD_COMPAT_HOME: ${{ runner.temp }}/compat
         run: |
           export PD_JAVA17="$JAVA_HOME_17_X64/bin/java" PD_JAVA21="$JAVA_HOME_21_X64/bin/java" PD_JAVA25="$JAVA_HOME_25_X64/bin/java"
-          node bot-test/matrix.js "${{ matrix.minecraft }}"
+          node bot-test/matrix.js "${{ matrix.minecraft }}" --suites compat,arena
 
       - name: Keep the logs
         if: always()
