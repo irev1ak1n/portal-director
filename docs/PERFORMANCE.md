@@ -135,3 +135,30 @@ All four runs kept all 250 portals over the restart and logged no warnings and n
 - Build and clear times match within the difference between two runs of the same jar.
 - **Tick times and memory could not be compared.** Two runs of the same jar differed by several times (worst 99th percentile tick with 10 Sky Army bots: 129 ms and 1951 ms on 1.10.0), so no claim is made about them either way.
 - Performance was measured on 26.3 only. Older versions were tested for behaviour, not speed.
+
+## Nether pairing under load
+
+Pairing used to load the whole Nether search area (about 60 chunks) on the server thread in one tick. A burst of portals could freeze the server for tens of seconds. Pairing now loads that area asynchronously, 8 chunks at a time, one portal at a time, and builds the Nether portal only once the chunks are in. The Nether arrival of the sequence works the same way.
+
+Measured on Paper 1.21.11, offline localhost server, portals 80 blocks apart, Overworld pre-generated, all portals created in one burst. Stall is the longest gap in a `list` probe sent every 50 ms. Before is the 1.10.0 release jar.
+
+| Portals | Longest stall before | Longest stall after | Watchdog dumps before / after | Plugin errors before / after |
+|---|---|---|---|---|
+| 10 | 3.0 s | 0.3 s | 0 / 0 | 0 / 0 |
+| 30 | 5.2 s | 2.7 s | 0 / 0 | 0 / 0 |
+| 50 | 17.0 s | 0.7 s | 2 / 0 | 16 / 0 |
+| 100 | 43.5 s | 1.1 s | 7 / 0 | 65 / 0 |
+
+The 30-portal "after" figure comes from a run whose cleanup step overlapped the batch. The 50 and 100 runs were repeated with a 20 s settle. Heap after a forced GC at 100 portals: 425 MB before, 6 MB after.
+
+The trade-off: a batch of small size now takes longer in total (for example 50 portals in 19 s against 16 s, 10 portals in 10 s against 3 s) because the work is spread over many ticks. Single portals link in about the same time.
+
+Some portals in a crowded Nether are refused with "no safe room". That is intended and happens before and after (5 of 100 before, 4 of 100 after in the repeat run).
+
+Saved pairs were checked after each run (`bot-test/pairing-verify.js`): every pair points at a real Nether portal, no partner is shared, none overlap, and a restart loads cleanly. Rerun the benchmark with `bot-test/pairing-benchmark.js`.
+
+Not measured: Paper 26.3 pairing numbers. The gameplay suites pass there, the benchmark was only run on 1.21.11.
+
+## Skipped unit tests
+
+Two of 242 unit tests are skipped: `BuildAndRestoreTest.buildsFrameAndActiveInteriorOnBothAxes` and `removalRestoresTheTerrainButNotBlocksChangedLater`. MockBukkit does not implement `BlockMock.isPassable`, which the terrain scan calls, so the mock throws `UnimplementedOperationException` and JUnit reports a skip. The same build and restore code runs against real servers in the compatibility suite.

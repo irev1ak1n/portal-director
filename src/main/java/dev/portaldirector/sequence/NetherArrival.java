@@ -1,5 +1,6 @@
 package dev.portaldirector.sequence;
 
+import dev.portaldirector.gen.AreaLoad;
 import dev.portaldirector.gen.SinglePortal;
 import dev.portaldirector.group.Group;
 import dev.portaldirector.model.PortalSpec;
@@ -149,22 +150,37 @@ final class NetherArrival extends Sequence {
 
     private void arrive(CommandSender s, World world, Scene scene, PortalSpec spec, String name, Group g, int distance) {
         SequenceManager.Active job = mgr.active();
-        try {
-            PortalSpec partner;
-            try {
-                partner = pl.netherLinks().ensure(world, scene, spec);
-            } catch (IllegalStateException e) {
-                Msg.err(s, "Nether Arrival: " + name + " is built, but nobody was moved. " + e.getMessage());
+        pl.netherLinks().ensureAsync(world, scene, spec).whenComplete((partner, err) -> {
+            if (err != null) {
+                Msg.err(s, "Nether Arrival: " + name + " is built, but nobody was moved. " + err.getMessage());
+                if (job != null) done(job);
                 return;
             }
+
             World nether = NetherLinks.netherWorld(world);
             // The waiting places can be a good way from the portal; make sure their chunks are there.
             int reach = distance + ArrivalSpots.REACH + 2;
             int px = (int) Math.floor(partner.centerX());
             int pz = (int) Math.floor(partner.centerZ());
-            for (int x = (px - reach) >> 4; x <= (px + reach) >> 4; x++) {
-                for (int z = (pz - reach) >> 4; z <= (pz + reach) >> 4; z++) nether.getChunkAt(x, z);
-            }
+
+            AreaLoad.load(pl, nether, (px - reach) >> 4, (pz - reach) >> 4, (px + reach) >> 4, (pz + reach) >> 4).whenComplete((hold, loadErr) -> {
+                try {
+                    if (loadErr != null) {
+                        Msg.err(s, "Nether Arrival: " + name + " is built, but nobody was moved, because the Nether area did not load. Try again.");
+                        return;
+                    }
+
+                    place(s, world, scene, spec, name, g, distance, partner, nether);
+                } finally {
+                    if (hold != null) hold.releaseAll();
+                    if (job != null) done(job);
+                }
+            });
+        });
+    }
+
+    private void place(CommandSender s, World world, Scene scene, PortalSpec spec, String name, Group g, int distance, PortalSpec partner, World nether) {
+        try {
             List<Player> players = online(g);
             List<PortalSpec> others = new ArrayList<>();
             for (PortalSpec o : pl.netherLinks().netherScene().portals().values()) {
@@ -202,8 +218,6 @@ final class NetherArrival extends Sequence {
             pl.getLogger().warning("nether-arrival failed: " + e);
             e.printStackTrace();
             Msg.err(s, "Nether Arrival failed (" + e.getMessage() + "). The portal stays; /pd remove " + name + " takes it down.");
-        } finally {
-            if (job != null) done(job);
         }
     }
 }

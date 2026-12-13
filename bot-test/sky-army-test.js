@@ -129,8 +129,8 @@ function parseLog (from) {
   for (const l of lines) {
     let m = l.match(/sky-army tick (\d+): portal (sky-army-\d+) built facing (\w+)/)
     if (m) built[m[2]] = { tick: +m[1], facing: m[3] }
-    m = l.match(/sky-army tick (\d+): (\w+) appears in (sky-army-\d+)/)
-    if (m) appears[m[2]] = { tick: +m[1], portal: m[3] }
+    m = l.match(/sky-army tick (\d+): (\w+) appears in (sky-army-\d+)(?:, yaw (-?[\d.]+))?/)
+    if (m) appears[m[2]] = { tick: +m[1], portal: m[3], yaw: m[4] === undefined ? null : +m[4] }
   }
   return { built, appears, lines }
 }
@@ -163,9 +163,12 @@ async function serverPos (name) {
   return m ? { x: +m[1], y: +m[2], z: +m[3], dim: (d.match(/"([^"]+)"/) || [])[1] || '?' } : null
 }
 async function rotationOf (name) {
-  const o = await run(`data get entity ${name} Rotation`, 200)
-  const m = o.match(/\[(-?[\d.]+)f, (-?[\d.]+)f\]/)
-  return m ? +m[1] : null
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const o = await run(`data get entity ${name} Rotation`, 400)
+    const m = o.match(/\[(-?[\d.]+)f, (-?[\d.]+)f\]/)
+    if (m) return +m[1]
+  }
+  return null
 }
 const OUTWARD = { SOUTH: 0, WEST: 90, NORTH: 180, EAST: -90 }
 const yawOk = (yaw, facing) => {
@@ -273,14 +276,26 @@ async function main () {
   const ps = skyPortals()
   check('10 floating portals exist inside the radius and the height band', ps.length === 10 && ps.every(p => p.floating && p.y >= Y - 20 - 1 && p.y <= Y + 20 + 1), `${ps.length}`)
   check('they face several directions', new Set(ps.map(p => p.facing)).size >= 3, [...new Set(ps.map(p => p.facing))].join(' '))
-  let yawsOk = true
-  const yawBad = []
+  // What the plugin sent with each teleport; the bots' own packets cannot change this.
+  const sentBad = []
   for (let i = 1; i <= 10; i++) {
     const a = s1.p.appears[nameOf(i)]
-    const yaw = await rotationOf(nameOf(i))
-    if (yaw === null || !yawOk(yaw, s1.p.built[a.portal].facing)) { yawsOk = false; yawBad.push(`${nameOf(i)} ${yaw} ${s1.p.built[a.portal].facing}`) }
+    if (a.yaw === null || !yawOk(a.yaw, s1.p.built[a.portal].facing)) sentBad.push(`${nameOf(i)} sent ${a.yaw} want ${s1.p.built[a.portal].facing}`)
   }
-  check('players face outward, the way their portal faces', yawsOk, yawBad.join(' | '))
+  check('the plugin teleports every player with the yaw of their portal', sentBad.length === 0, sentBad.join(' | '))
+  // What the server holds now. A bot that sends a look packet from before the teleport can overwrite it, so look again.
+  let yawBad = []
+  for (let attempt = 0; attempt < 3; attempt++) {
+    yawBad = []
+    for (let i = 1; i <= 10; i++) {
+      const a = s1.p.appears[nameOf(i)]
+      const yaw = await rotationOf(nameOf(i))
+      if (yaw === null || !yawOk(yaw, s1.p.built[a.portal].facing)) yawBad.push(`${nameOf(i)} server ${yaw} want ${s1.p.built[a.portal].facing} client ${bots.get(nameOf(i)).entity.yaw}`)
+    }
+    if (yawBad.length === 0) break
+    await sleep(1000)
+  }
+  check('players face outward, the way their portal faces', yawBad.length === 0, yawBad.join(' | '))
   const posNow = {}
   for (let i = 1; i <= 10; i++) posNow[nameOf(i)] = pos(bots.get(nameOf(i)))
   await sleep(8000)

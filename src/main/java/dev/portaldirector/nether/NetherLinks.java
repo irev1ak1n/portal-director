@@ -1,5 +1,7 @@
 package dev.portaldirector.nether;
 
+import dev.portaldirector.gen.AreaLoad;
+import dev.portaldirector.gen.ChunkHold;
 import dev.portaldirector.gen.PortalEdits;
 import dev.portaldirector.model.PortalSpec;
 import dev.portaldirector.scene.BlockLog;
@@ -17,10 +19,13 @@ import org.bukkit.util.BoundingBox;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * One Nether portal for every PortalDirector portal, created on first use and remembered across restarts.
@@ -54,6 +59,12 @@ public final class NetherLinks {
     private static final int MEMORY_LIMIT = 5000;
     private int pendingRemovals;
     private final List<Runnable> whenSettled = new ArrayList<>();
+    /** Pairings that wait their turn: one at a time keeps chunk loading small and the Nether spots in order. */
+    private final Deque<Pairing> waiting = new ArrayDeque<>();
+    private boolean pairing;
+
+    private record Pairing(World world, Scene scene, PortalSpec spec, CompletableFuture<PortalSpec> result) {
+    }
 
     public NetherLinks(Plugin plugin, File dir) {
         this.plugin = plugin;
@@ -179,11 +190,9 @@ public final class NetherLinks {
         }
         String spot = spotKey(scene.worldName(), p);
         int[] before = remembered.get(spot);
-        int cx = (int) Math.floor(p.centerX());
-        int cz = (int) Math.floor(p.centerZ());
-        // The spot its partner had last time, otherwise one eighth of the coordinates.
-        int tx = before != null ? before[0] : Math.floorDiv(cx, 8);
-        int tz = before != null ? before[2] : Math.floorDiv(cz, 8);
+        int[] target = target(scene, p);
+        int tx = target[0];
+        int tz = target[1];
         int reach = SEARCH_RADIUS + 6;
         for (int x = (tx - reach) >> 4; x <= (tx + reach) >> 4; x++) {
             for (int z = (tz - reach) >> 4; z <= (tz + reach) >> 4; z++) nw.getChunkAt(x, z);
@@ -205,6 +214,85 @@ public final class NetherLinks {
         save();
         plugin.getLogger().info("Paired " + scene.nameOf(p.id()) + " with a new Nether portal at " + found.anchorX() + " " + found.anchorY() + " " + found.anchorZ() + ".");
         return found;
+    }
+
+    /** The spot its partner had last time, otherwise one eighth of the coordinates. */
+    private int[] target(Scene scene, PortalSpec p) {
+        int[] before = remembered.get(spotKey(scene.worldName(), p));
+        int cx = (int) Math.floor(p.centerX());
+        int cz = (int) Math.floor(p.centerZ());
+
+        return new int[]{before != null ? before[0] : Math.floorDiv(cx, 8), before != null ? before[2] : Math.floorDiv(cz, 8)};
+    }
+
+    /** The chunks {@link #ensure} will touch, as x0, z0, x1, z1. */
+    private int[] area(Scene scene, PortalSpec p) {
+        Integer nid = pairs.get(key(scene.name(), p.id()));
+        PortalSpec existing = nid == null ? null : nether.portals().get(nid);
+
+        if (existing != null) {
+            int cx = existing.x() >> 4;
+            int cz = existing.z() >> 4;
+
+            return new int[]{cx - 1, cz - 1, cx + 1, cz + 1};
+        }
+
+        int[] t = target(scene, p);
+        int reach = SEARCH_RADIUS + 6;
+
+        return new int[]{(t[0] - reach) >> 4, (t[1] - reach) >> 4, (t[0] + reach) >> 4, (t[1] + reach) >> 4};
+    }
+
+    /**
+     * Like {@link #ensure}, but the Nether chunks are loaded a few at a time first, so the server thread never waits for
+     * terrain. Pairings run one after another in the order they were asked for. The future completes on the main thread,
+     * with an {@link IllegalStateException} that explains what went wrong.
+     */
+    public CompletableFuture<PortalSpec> ensureAsync(World overworld, Scene scene, PortalSpec p) {
+        CompletableFuture<PortalSpec> result = new CompletableFuture<>();
+
+        waiting.add(new Pairing(overworld, scene, p, result));
+        next();
+
+        return result;
+    }
+
+    private void next() {
+        if (pairing) return;
+
+        Pairing job = waiting.poll();
+
+        if (job == null) return;
+
+        World nw = netherWorld(job.world());
+
+        if (nw == null) {
+            job.result().completeExceptionally(new IllegalStateException("This server has no Nether world to link to."));
+            next();
+            return;
+        }
+
+        pairing = true;
+
+        int[] a = area(job.scene(), job.spec());
+
+        AreaLoad.load(plugin, nw, a[0], a[1], a[2], a[3]).whenComplete((hold, err) -> finish(job, hold, err));
+    }
+
+    private void finish(Pairing job, ChunkHold hold, Throwable err) {
+        try {
+            if (err != null) throw new IllegalStateException("The Nether area did not load, so no Nether portal was built. Try again.");
+            if (!job.scene().portals().containsKey(job.spec().id())) throw new IllegalStateException("The portal was removed before its Nether portal was built.");
+
+            job.result().complete(ensure(job.world(), job.scene(), job.spec()));
+        } catch (RuntimeException e) {
+            job.result().completeExceptionally(e instanceof IllegalStateException ? e : new IllegalStateException(String.valueOf(e.getMessage()), e));
+        } finally {
+            if (hold != null) hold.releaseAll();
+
+            pairing = false;
+            next();
+        }
     }
 
     private void build(World nw, PortalSpec spec) {

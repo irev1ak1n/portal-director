@@ -215,7 +215,7 @@ final class SkyArmy extends Sequence {
             p.setVelocity(new org.bukkit.util.Vector(0, 0, 0));
             pl.cinematic().reveal(p);
             placedPlayers.add(id);
-            pl.getLogger().info("sky-army tick " + run.currentTick() + ": " + p.getName() + " appears in " + run.portalName(portal));
+            pl.getLogger().info("sky-army tick " + run.currentTick() + ": " + p.getName() + " appears in " + run.portalName(portal) + ", yaw " + spec.yaw());
         }
 
         @Override

@@ -190,15 +190,15 @@ final class PortalCommands {
     /** Builds the Nether partner now, so the link is there from the start and its coordinates are known. */
     private void linkToNether(CommandSender s, World world, Scene scene, PortalSpec spec, String name) {
         if (NetherLinks.netherWorld(world) == null) return;
-        pl.netherLinks().whenSettled(() -> {
-            try {
-                PortalSpec partner = pl.netherLinks().ensure(world, scene, spec);
-                Msg.ok(s, name + " is linked to the Nether portal at " + partner.anchorX() + ", " + partner.anchorY() + ", " + partner.anchorZ()
-                        + ". Removing " + name + " removes that one too; building it here again puts its Nether portal back at the same coordinates.");
-            } catch (IllegalStateException e) {
-                Msg.err(s, name + " was built, but its Nether portal was not: " + e.getMessage());
+        pl.netherLinks().whenSettled(() -> pl.netherLinks().ensureAsync(world, scene, spec).whenComplete((partner, err) -> {
+            if (err != null) {
+                Msg.err(s, name + " was built, but its Nether portal was not: " + err.getMessage());
+                return;
             }
-        });
+
+            Msg.ok(s, name + " is linked to the Nether portal at " + partner.anchorX() + ", " + partner.anchorY() + ", " + partner.anchorZ()
+                    + ". Removing " + name + " removes that one too; building it here again puts its Nether portal back at the same coordinates.");
+        }));
     }
 
     private void removePortal(CommandSender s, List<String> a) {

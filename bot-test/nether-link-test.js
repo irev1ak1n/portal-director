@@ -243,6 +243,38 @@ async function main () {
 
   await run('pd clear', 3000)
   await waitFor(() => netherScene().portals.length === 0, 60000)
+
+  const BURST = 6
+  const burstFrom = srv.lines.length
+  const started = Date.now()
+  for (let i = 0; i < BURST; i++) srv.command(`pd create portal Burst${i} ${CX + i * 64} ${Y} ${CZ + 400} north world`)
+  let worst = 0
+  while (Date.now() - started < 150000) {
+    const t = Date.now()
+    const probeFrom = srv.lines.length
+    srv.command('list')
+    try { await srv.waitForLine(/players? online/, 20000, probeFrom, 'list probe') } catch { worst = 20000 }
+    worst = Math.max(worst, Date.now() - t)
+    const done = srv.lines.slice(burstFrom).filter(l => /Burst\d is linked to the Nether portal|Burst\d was built, but/.test(l)).length
+    if (done >= BURST) break
+    await sleep(50)
+  }
+  const burstOut = srv.lines.slice(burstFrom).join('\n')
+  const linkedCount = (burstOut.match(/Burst\d is linked to the Nether portal/g) || []).length
+  check('a burst of portals all get their Nether portal', linkedCount === BURST, linkedCount + ' of ' + BURST + ' linked')
+  check('the server keeps answering during the burst (no stall over 3 s)', worst < 3000, worst + ' ms worst')
+  await waitFor(() => netherScene().portals.length === BURST, 20000)
+  const burstPortals = netherScene().portals
+  const anchors = burstPortals.map(key)
+  check('every Nether portal has its own spot', new Set(anchors).size === burstPortals.length && burstPortals.length === BURST, anchors.join(' | '))
+  const apart = burstPortals.every((a, i) => burstPortals.every((b, j) => i === j || Math.abs(a.x - b.x) >= 5 || Math.abs(a.z - b.z) >= 5 || Math.abs(a.y - b.y) >= 6))
+  check('no two of them overlap', apart)
+  let allThere = true
+  for (const p of burstPortals) if (!(await netherPortalPresent(p))) allThere = false
+  check('every one of them stands built in the Nether', allThere)
+  await run('pd clear', 3000)
+  await waitFor(() => netherScene().portals.length === 0, 60000)
+
   check('clearing everything takes every Nether portal down', netherScene().portals.length === 0)
 
   const errors = srv.lines.filter(l => /ERROR|Exception/.test(l) && /PortalDirector|portaldirector/i.test(l))
