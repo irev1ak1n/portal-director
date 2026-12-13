@@ -47,6 +47,9 @@ The repository has 13 more suites, each covering one feature in depth. All 15 su
 | 1.20.6, 1.21.4, 1.21.11, 26.3 | all 15 suites pass |
 | 1.20, 1.20.1 | compat, arena, facing, takes, preview and sky-army pass; the other 9 did not finish |
 
+
+A later full local run on 1.21.11 and 26.3 (release audit, Dec 2026) gave 26.3 all 15 suites passing. On 1.21.11 the first pass failed 7 suites while the machine was busy; a second pass passed all but two checks, and a third passed reveal. One check in sky-army ("players face outward") still fails locally on 1.21.11 about half the time: the server reports a wrong or missing yaw for one or two of ten bots. It passes on CI and on 26.3, and the plugin sets the yaw on teleport, so it is probably a test-client race, but it was not proven. On a slow machine the first Nether pairing of a portal loads about 60 chunks in one tick, which can trigger Paper's 10 second watchdog warning (no crash).
+
 On 1.20 and 1.20.1 the other nine suites stopped because Paper itself froze inside the vanilla `/forceload` command on a new world, before the plugin was asked to do anything. Those features are covered there only as far as the gameplay suite checks them. These versions have no `tick query` command, so Sky Army tick time is not checked on them.
 
 ## What was checked
